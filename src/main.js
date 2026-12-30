@@ -1,6 +1,5 @@
 import { setRoom } from './light.js';
-import '@fontsource/tenor-sans';
-import '@fontsource-variable/wix-madefor-display';
+import '@fontsource-variable/geologica';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { HOUSE, floorY } from './plans.js';

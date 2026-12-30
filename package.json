@@ -17,8 +17,7 @@
   },
   "homepage": "https://github.com/foziljonovxurshidbekk-eng/Claude-#readme",
   "dependencies": {
-    "@fontsource-variable/wix-madefor-display": "^6.0.1",
-    "@fontsource/tenor-sans": "^6.0.0",
+    "@fontsource-variable/geologica": "^6.0.2",
     "n8ao": "^2.1.2",
     "three": "^0.188.0"
   },

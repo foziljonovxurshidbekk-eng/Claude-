@@ -1,7 +1,8 @@
+/* Bitta shrift: Geologica. 600 sarlavha va qiymat, 500 tugma, 400 izoh. Eng mayda yozuv 14px. */
 /* Sahna butun ekranda; yozuv va tugmalar uning ustida, ma'lumot ustuni faqat so'ralganda.
    --brand: kompaniya rangi bilan almashtiriladi. */
-:root { --brand:#0f6b50; --ink:#1d2226; --mut:#5f696d; --face:#fff; --soft:#eef1f0; --line:#e3e7e6; --glass:#20262bd9; --cream:#f6f2ea; --head:'Tenor Sans',serif; --right:0px;
-  font:400 16px/1.3 'Wix Madefor Display Variable',sans-serif; color:var(--ink) }
+:root { --brand:#0f6b50; --ink:#1d2226; --mut:#5f696d; --face:#fff; --soft:#eef1f0; --line:#e3e7e6; --glass:#20262bd9; --cream:#f6f2ea; --right:0px;
+  font:400 16px/1.35 'Geologica Variable',sans-serif; font-variant-numeric:tabular-nums; color:var(--ink) }
 .dark { --brand:#7fd6b4; --ink:#f2f3f1; --mut:#a7b1b5; --face:#1d2328; --soft:#2a3238; --line:#343d43 }
 .docked { --right:392px }
 * { box-sizing:border-box; margin:0 } ::selection { background:#cfe5dc; color:#1d2226 }
@@ -20,44 +21,44 @@ em { font-style:normal } em.free,em.hold,em.sold { display:inline-flex; align-it
 .round:hover i { background:#3a4349 } .round:active i { transform:scale(.94) } .round[aria-pressed=true] i { background:var(--cream); color:#1d2226 }
 
 #foot { inset:auto var(--right) 0 0; padding:110px 30px 28px 38px; display:flex; align-items:flex-end; gap:52px; background:linear-gradient(transparent,#12171aa6 80%); white-space:nowrap }
-.head h1 { font:400 62px/1 var(--head); letter-spacing:-.02em } .head p { margin-top:12px; font-size:17px; display:flex; gap:16px }
-.facts { display:flex; gap:44px } .facts b { font:400 27px/1.1 var(--head) } .facts p { margin-top:9px; font-size:15px; opacity:.82 }
-.tools { margin-left:auto; display:flex; gap:4px } .tools .round { width:74px; display:grid; justify-items:center; gap:8px; font-size:14px } .tools .num { width:62px } .tools .num i { font:400 23px/1 var(--head) }
+.head h1 { font:600 54px/1 'Geologica Variable',sans-serif; letter-spacing:-.03em } .head p { margin-top:12px; font-size:17px; display:flex; gap:16px }
+.facts { display:flex; gap:44px } .facts b { font:600 25px/1.1 'Geologica Variable',sans-serif; letter-spacing:-.015em } .facts p { margin-top:9px; font-size:15px; opacity:.9 }
+.tools { margin-left:auto; display:flex; gap:4px } .tools .round { width:74px; display:grid; justify-items:center; gap:8px; font-size:14px; font-weight:500 } .tools .num { width:62px } .tools .num i { font:500 21px/1 'Geologica Variable',sans-serif }
 .docked .facts { display:none }
 
 #floors { right:calc(var(--right) + 38px); top:50%; translate:0 -58%; display:grid; justify-items:end } #floors[hidden],.docked #floors { display:none }
-#floors button { height:46px; min-width:88px; display:flex; align-items:center; justify-content:flex-end; font:400 19px/1 var(--head); text-shadow:0 0 10px #000b,0 1px 2px #000a } 
+#floors button { height:46px; min-width:88px; display:flex; align-items:center; justify-content:flex-end; font:500 18px/1 'Geologica Variable',sans-serif; text-shadow:0 0 10px #000b,0 1px 2px #000a } 
 #floors button::after { content:''; width:18px; height:2px; margin-left:12px; background:#fff; box-shadow:0 0 6px #0009; transition:width .4s cubic-bezier(.2,.8,.2,1) } #floors button:hover::after { width:28px }
-#floors button[aria-pressed=true] { font-size:31px } #floors button[aria-pressed=true]::after { width:42px }
+#floors button[aria-pressed=true] { font-size:30px; font-weight:600 } #floors button[aria-pressed=true]::after { width:42px }
 
 #sky { position:fixed; right:calc(var(--right) + 30px); top:88px; padding:16px 12px; border-radius:26px; background:var(--glass); color:#fff; display:grid; gap:14px; animation:pop .25s cubic-bezier(.2,.8,.2,1) } #sky[hidden] { display:none } #sky div { display:flex } #sky .round { width:76px; display:grid; justify-items:center; gap:6px; font-size:14px } #sky .round i { background:#ffffff17 } #sky .round[aria-pressed=true] i { background:var(--cream) }
 @keyframes pop { from { opacity:0; transform:translateY(-8px) } } @keyframes slide { from { transform:translateX(105%) } }
 
 #dock { position:fixed; inset:0 0 0 auto; width:392px; padding:28px 30px; background:var(--face); overflow:auto; scrollbar-width:thin; scrollbar-color:var(--line) transparent; display:flex; flex-direction:column; animation:slide .6s cubic-bezier(.2,.8,.2,1) } #dock[hidden] { display:none } #dock p { color:var(--mut) }
-#dock header { display:flex; justify-content:space-between; align-items:flex-start } h2 { font:400 34px/1.1 var(--head); letter-spacing:-.01em } #dock header p { margin-top:5px }
+#dock header { display:flex; justify-content:space-between; align-items:flex-start } h2 { font:600 30px/1.1 'Geologica Variable',sans-serif; letter-spacing:-.025em } #dock header p { margin-top:5px }
 #dock .round i { background:var(--soft); color:var(--ink) } #dock .round:hover i { background:var(--line) } #dock header .round i { width:44px; height:44px }
-.area { font-size:22px; color:var(--mut); margin:22px 0 10px } .area b { font:400 66px/1 var(--head); letter-spacing:-.03em; color:var(--ink) } #dock .price { font-size:21px; font-weight:600; color:var(--ink) } #dock .price~p { margin-top:4px } #dock p em { color:var(--ink); margin-top:4px }
+.area { font-size:22px; color:var(--mut); margin:22px 0 10px } .area b { font:600 58px/1 'Geologica Variable',sans-serif; letter-spacing:-.04em; color:var(--ink) } #dock .price { font-size:21px; font-weight:600; color:var(--ink) } #dock .price~p { margin-top:4px } #dock p em { color:var(--ink); margin-top:4px }
 table { width:100%; border-collapse:collapse; margin-top:16px } td { padding:9px 0; border-top:1px solid var(--line); vertical-align:top } td small { display:block; font-size:14px; color:var(--mut); margin-top:1px } td+td { text-align:right; white-space:nowrap; font-weight:600 }
 .end { display:flex; gap:8px; margin-top:auto; padding-top:18px } .go { flex:1; height:52px; border-radius:26px; background:var(--ink); color:var(--face); font-weight:600; display:flex; gap:10px; align-items:center; justify-content:center } .go svg { width:20px } .go:hover { background:var(--brand) }
-.tabs { display:flex; justify-content:space-between; margin:22px 0 16px } .tabs button { width:48px; height:48px; border-radius:50%; font:400 20px/1 var(--head) } .tabs button:hover { background:var(--soft) } .tabs button[aria-pressed=true] { background:var(--ink); color:var(--face) }
-.tabs + .chips { margin-bottom:14px } .chess { display:grid; gap:6px } .row { display:grid; grid-template-columns:18px repeat(5,1fr); gap:6px; align-items:center } .row span { font:400 17px/1 var(--head); color:var(--mut) }
-.cell { height:56px; border-radius:13px; font-size:12.5px; line-height:1.2; white-space:nowrap } .cell b { display:block; font:400 20px/1.15 var(--head) } .cell.free { background:#d3eee3; color:#0b4a37 } .cell.hold { background:#fbe6bd; color:#5a3c05 } .cell.sold { background:var(--soft); color:var(--mut) } .cell:hover { box-shadow:0 0 0 2px var(--ink) } .cell.off { opacity:.28 } .cell[aria-pressed=true] { background:var(--ink); color:var(--face) }
-.key { display:flex; gap:18px; margin:14px 0 22px; font-size:14.5px } .chips { display:flex; flex-wrap:wrap; gap:8px } .chips button { height:46px; padding:0 17px; border-radius:23px; background:var(--soft); font-weight:500 } .chips button:hover { background:var(--line) } .chips button[aria-pressed=true] { background:var(--ink); color:var(--face) }
+.tabs { display:flex; justify-content:space-between; margin:22px 0 16px } .tabs button { width:48px; height:48px; border-radius:50%; font:500 18px/1 'Geologica Variable',sans-serif } .tabs button:hover { background:var(--soft) } .tabs button[aria-pressed=true] { background:var(--ink); color:var(--face) }
+.tabs + .chips { margin-bottom:14px } .chess { display:grid; gap:6px } .row { display:grid; grid-template-columns:18px repeat(5,1fr); gap:6px; align-items:center } .row span { font:500 15px/1 'Geologica Variable',sans-serif; color:var(--mut) }
+.cell { height:56px; border-radius:13px; font-size:14px; line-height:1.2; letter-spacing:-.02em; white-space:nowrap } .cell b { display:block; font:600 18px/1.2 'Geologica Variable',sans-serif } .cell.free { background:#d3eee3; color:#0b4a37 } .cell.hold { background:#fbe6bd; color:#5a3c05 } .cell.sold { background:var(--soft); color:var(--mut) } .cell:hover { box-shadow:0 0 0 2px var(--ink) } .cell.off { opacity:.28 } .cell[aria-pressed=true] { background:var(--ink); color:var(--face) }
+.key { display:flex; gap:18px; margin:14px 0 22px; font-size:15px } .chips { display:flex; flex-wrap:wrap; gap:8px } .chips button { height:46px; padding:0 17px; border-radius:23px; background:var(--soft); font-weight:500 } .chips button:hover { background:var(--line) } .chips button[aria-pressed=true] { background:var(--ink); color:var(--face) }
 
 #leads,#labels { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; overflow:hidden } #leads * { transition:opacity .3s; fill:none } #leads .under { stroke:#1217198c; stroke-width:3 } #leads .over { stroke:#fff; stroke-width:1.25 } #leads .dot { fill:#fff; stroke:#1d2226; stroke-width:2 }
-.lb { position:absolute; left:0; top:0; white-space:nowrap; opacity:0; transition:opacity .3s } .lb-room,.lb-unit { padding:7px 14px 8px; border-radius:13px; background:var(--glass); color:#fff; font-weight:600; line-height:1.25 } .lb span { display:block; font-weight:400; font-size:14.5px; color:#d5dbde } .lb-unit span::before { content:''; display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; background:var(--c) }
+.lb { position:absolute; left:0; top:0; white-space:nowrap; opacity:0; transition:opacity .3s } .lb-room,.lb-unit { padding:7px 14px 8px; border-radius:13px; background:var(--glass); color:#fff; font-weight:600; line-height:1.25 } .lb span { display:block; font-weight:400; font-size:15px; color:#e3e8ea } .lb-unit span::before { content:''; display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; background:var(--c) }
 .lb-dim { display:none; font-size:14px; font-weight:600; background:var(--cream); color:#1d2226; padding:1px 8px; border-radius:9px } .dims .lb-dim { display:block }
 .quiet #top,.quiet #foot,.quiet #floors { opacity:0 } .quiet #top button,.quiet #foot button,.quiet #floors button { pointer-events:none } .quiet #scene { cursor:none }
 
-dialog { margin:auto; border:0; border-radius:28px; padding:28px 34px; width:min(1240px,94vw); max-height:95dvh; background:#fff; color:#1d2226 } dialog::backdrop { background:#12171ac7 } dialog h1 { font:400 36px/1.1 var(--head) } dialog p { color:#5f696d; margin-top:6px }
+dialog { margin:auto; border:0; border-radius:28px; padding:28px 34px; width:min(1240px,94vw); max-height:95dvh; background:#fff; color:#1d2226 } dialog::backdrop { background:#12171ac7 } dialog h1 { font:600 32px/1.1 'Geologica Variable',sans-serif; letter-spacing:-.025em } dialog p { color:#5f696d; margin-top:6px }
 dialog header { display:flex; justify-content:space-between; gap:20px } dialog header button { height:48px; padding:0 22px; border-radius:24px; background:#eef1f0; font-weight:600; margin-left:6px } dialog header button:last-child { background:#1d2226; color:#fff }
 dialog svg { width:100%; max-height:74dvh } dialog svg .w { fill:#1d2226 } dialog svg .g { fill:#fff; stroke:#1d2226; stroke-width:.025 } dialog svg .d,dialog svg .b { fill:none; stroke:#5f696d; stroke-width:.025 } dialog svg .m { stroke:#5f696d; stroke-width:.018 } dialog svg text { text-anchor:middle; fill:#1d2226 } dialog svg .t { font-weight:600 } dialog svg .s { font-size:.23px } dialog svg .n { font-size:.2px }
 
-@media (max-width:1560px) { #foot { gap:34px } .head h1 { font-size:50px } .facts { gap:28px } .facts b { font-size:23px } .tools .round { width:68px } }
-@media (max-width:1330px) { .head h1 { font-size:42px } .facts { gap:22px } .facts b { font-size:20px } .tools .round { width:62px } #foot { gap:24px; padding-left:30px } }
+@media (max-width:1560px) { #foot { gap:34px } .head h1 { font-size:44px } .facts { gap:28px } .facts b { font-size:21px } .tools .round { width:68px } }
+@media (max-width:1330px) { .head h1 { font-size:36px } .facts { gap:22px } .facts b { font-size:18px } .tools .round { width:62px } #foot { gap:24px; padding-left:30px } }
 @media (max-width:1330px) { .docked .head { display:none } }
-@media (max-height:760px) { #dock { padding:20px 28px } .area { margin:12px 0 6px } .area b { font-size:50px } td { padding:6px 0 } .cell { height:48px } }
+@media (max-height:760px) { #dock { padding:20px 28px } .area { margin:12px 0 6px } .area b { font-size:46px } td { padding:6px 0 } .cell { height:48px } }
 @media (max-width:900px) { .docked { --right:0px } #dock { inset:auto 0 0; width:auto; max-height:66dvh; border-radius:26px 26px 0 0 } #foot { flex-wrap:wrap; gap:14px; padding:80px 16px 16px } .facts { display:none } .tools { margin:0; overflow-x:auto; max-width:100% } #top { padding:14px 14px 40px } #top nav { gap:12px } #floors { right:12px } }
 @media (prefers-reduced-motion:reduce) { * { transition:none!important; animation:none!important } }
 @media print { body>*:not(dialog) { display:none!important } html,body { overflow:visible; background:#fff } dialog { width:100%; max-height:none } dialog header button { display:none } }
-#sky small { font-size:11px; opacity:.6; text-align:center }
+#sky small { font-size:14px; opacity:.75; text-align:center }
