@@ -1,7 +1,7 @@
 // HUDUD: Blender maketidan (tools/export_maket.py) — yo'l, kanal, maydonchalar, avtoturargoh, daraxtlar, mashinalar
 import * as T from 'three';
 import { M, canvasTex } from './kit.js';
-import { baked, flat, geo, faceted } from './tex.js';
+import { baked, flat, geo, faceted, load } from './tex.js';
 import { buildTown } from './town.js';
 import { leafMats, plant, ground } from './nature.js';
 import { buildRoad, roadTrees, roadLamps } from './road.js';
@@ -12,12 +12,24 @@ import { SHIFT, parkedCars, extraLines } from './parking.js';
 const S = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.85, ...o });
 export const lampMat = S('#fff4dc', { emissive: '#ffd79a', emissiveIntensity: 0 });
 export { leafMats };
-const field = ground(0.16, ['.86', '.96', '.84']), water = S('#2b5262', { roughness: 0.08, metalness: 0.1, envMapIntensity: 1 });
+const field = ground(0.16, ['.86', '.96', '.84']), water = S('#ffffff', { roughness: 0.13, envMapIntensity: 0.9 });
 export const cityLit = field;
 const wt = { value: 0 };
+// Soy suvi: uch o'lchamdagi to'lqin teksturasi oqim bo'ylab siljiydi, qirg'oqda sayoz va ko'pikli, o'rtada chuqur
+const suvN = { value: load('suv-n', { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping }) };
 water.onBeforeCompile = (sh) => {
-  sh.uniforms.wt = wt; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float wt;').replace('#include <normal_fragment_maps>', `vec2 p=vW.xz; vec3 wn=vec3(.05*sin(p.x*1.7+p.y*.6+wt*1.3)+.04*sin(p.x*.63-p.y*2.1+wt)+.03*sin(p.y*4.3+p.x*3.1-wt*2.),1.,.05*cos(p.y*1.4-p.x*.5+wt*1.1)+.04*sin(p.x*2.6+p.y*3.3-wt*1.7)); wn.xz*=smoothstep(230.,30.,length(vViewPosition)); normal=normalize((viewMatrix*vec4(normalize(wn),0.)).xyz);`);
+  Object.assign(sh.uniforms, { wt, suvN }); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float wt; uniform sampler2D suvN; vec3 w1,w2,w3; float wBank;')
+    .replace('#include <color_fragment>', `#include <color_fragment>
+    { vec2 p=vW.xz, r=mat2(.8,.6,-.6,.8)*p; float bend=.9*sin(p.x*.11)+.5*sin(p.x*.31+2.);
+      w1=texture2D(suvN,p/vec2(9.,4.2)-vec2(wt*.07,wt*.012)).xyz-.5; w2=texture2D(suvN,r/vec2(17.,11.)-vec2(wt*.04,-wt*.02)).xyz-.5; w3=texture2D(suvN,p/vec2(210.,46.)-vec2(wt*.007,0.)).xyz-.5;
+      wBank=min(p.y-58.,88.-p.y)+bend*.35+w2.z*1.6; float deep=smoothstep(.2,8.,wBank), lum=1.+w3.z*.55+w2.z*.4+w1.z*.6;
+      vec3 c=mix(vec3(.115,.150,.105),mix(vec3(.040,.082,.082),vec3(.024,.060,.068),smoothstep(-.25,.25,w3.z)),deep)*clamp(lum,.35,2.2);
+      c+=vec3(.035,.05,.05)*smoothstep(.12,.34,w1.z*.75+w2.z*.35);                                                  // to'lqin qirrasi
+      float foam=smoothstep(.9,.1,wBank)*smoothstep(-.02,.22,w1.z+w2.z*.5); c=mix(c,vec3(.42,.46,.44),foam*.6);     // qirg'oq ko'pigi
+      diffuseColor.rgb*=c; }`)
+    .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(.13,.3,smoothstep(40.,330.,length(vViewPosition)));`)
+    .replace('#include <normal_fragment_maps>', `{ vec2 s=(w1.xy*.42+mat2(.8,-.6,.6,.8)*w2.xy*.26)*mix(1.,.55,smoothstep(60.,330.,length(vViewPosition)))+w3.xy*.05; normal=normalize((viewMatrix*vec4(normalize(vec3(-s.x,1.,-s.y)),0.)).xyz); }`);
 };
 const NAMES = {
   dala: field, maysa: M.grass, suv: water, kanal_beton: baked('kanal_beton', 12), yolak: M.paving, chok: flat('chok'), asfalt: M.asphalt, chiziq: M.line, bordyur: baked('bordyur', 4), panjara: flat('panjara', { metalness: 0.4 }), chiroq_ustun: flat('chiroq_ustun', { metalness: 0.4 }),
