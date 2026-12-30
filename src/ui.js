@@ -1,7 +1,7 @@
 import { BLOCKS, PROJECT, STATUS } from './data.js';
 import { TIMES, WEATHER } from './env.js';
 import { drawingSVG } from './drawing.js';
-import { roomArea } from './plans.js';
+import { roomArea, ceil } from './plans.js';
 import i_back from 'lucide-static/icons/arrow-left.svg?raw';
 import i_prev from 'lucide-static/icons/chevron-left.svg?raw';
 import i_next from 'lucide-static/icons/chevron-right.svg?raw';
@@ -91,7 +91,7 @@ export function mountUI(app) {
       D.innerHTML = uz(`<header><div><h2>${esc(uName(u))}</h2><p>${u.block}-uy, ${u.sec} blok, ${u.floor}-qavat${u.rooms ? `, ${u.rooms} xonali` : ''}</p></div>${only('dock:info', I.x, 'Yopish')}</header>
         <div class="area"><b>${u.area.toFixed(1)}</b> m²</div>
         <p class="price">${money(u.price)} so'm</p><p>1 m² ${money(Math.round(u.price / u.area / 1000) * 1000)} so'm${PROJECT.demo ? ', shartli narx' : ''}</p><p>${status(u)}</p>
-        <table>${u.plan.list.map((q) => `<tr><td>${esc(q.n)}<small>${q.dims.map((v) => v.toFixed(2)).join(' × ')} m</small></td><td>${roomArea(q).toFixed(1)} m²</td></tr>`).join('')}${u.plan.balcony ? `<tr><td>${u.plan.balcony.n}<small>umumiy maydonga ${u.plan.balcony.area.toFixed(1)} m² kirgan</small></td><td>${u.plan.balcony.real.toFixed(1)} m²</td></tr>` : ''}</table>
+        <table>${u.plan.list.map((q) => `<tr><td>${esc(q.n)}<small>${q.dims.map((v) => v.toFixed(2)).join(' × ')} m</small></td><td>${roomArea(q).toFixed(1)} m²</td></tr>`).join('')}${u.plan.balcony ? `<tr><td>${u.plan.balcony.n}<small>umumiy maydonga ${u.plan.balcony.area.toFixed(1)} m² kirgan</small></td><td>${u.plan.balcony.real.toFixed(1)} m²</td></tr>` : ''}<tr><td>Shift balandligi</td><td>${ceil(u.floor).toFixed(1)} m</td></tr></table>
         <div class="end">${only(`unit:${at(-1)}`, I.prev, 'Oldingi xonadon')}${btn('drawing', `${I.drawing}Chizmani ochish`, null, 'class="go"')}${only(`unit:${at(1)}`, I.next, 'Keyingi xonadon')}</div>`);
     } else if (dock === 'list') {
       const mine = units.filter((q) => q.block === shown && q.sec === sec), rows = [];

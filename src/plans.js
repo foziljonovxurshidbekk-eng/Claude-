@@ -8,7 +8,7 @@ const room = (n, area, dims, f, ...parts) => ({ n, area, dims, f, parts });
 
 const COL = [0, 6, 9.4, 15, 18.4, 24.4].flatMap((x) => [1.2, 8.4, 14.8].map((z) => R(x, z, x + 0.4, z + 0.4)));
 
-// ---------- 2–6-qavat ----------
+// ---------- 2–5-qavat ----------
 const FLAT_WALLS = [
   [0, 1.6, 0.25, 6.5], [0, 7.8, 0.25, 8.4], [0, 8.8, 0.25, 14.8], [0.25, 5.76, 6.12, 5.88], [0.25, 11.18, 0.46, 11.3], [0.25, 11.64, 2.07, 11.77], [0.4, 1.2, 1.01, 1.45],
   [0.4, 8.48, 6, 8.73], [0.4, 14.95, 1.31, 15.2], [1.05, 11.18, 1.98, 11.3], [1.85, 8.73, 1.98, 9.56], [1.85, 10.36, 1.98, 11.18], [1.85, 11.3, 1.98, 11.64], [2.3, 1.2, 4.3, 1.45],
@@ -121,8 +121,9 @@ export const CORE = {
   shopSteps: Array.from({ length: 11 }, (_, i) => [13.7, 6 - i * 0.3, 1.25, 0.3, i]),
 };
 
-// Uy: ikki blok, orasida 20 sm deformatsiya choki. h1 — do'kon qavati, h — turar joy qavati balandligi (maketdan).
-export const HOUSE = { w: 49.8, z0: 1.2, d: 14, cz: 8.2, h1: 4, h: 3, body: [0, 1.2, 24.8, 14], top: 16.4 };
+// Uy: ikki blok, orasida 20 sm deformatsiya choki. h1 — do'kon qavati, h — turar joy qavati balandligi (3 m shift + 30 sm plita). ceil — shift balandligi.
+export const HOUSE = { w: 49.8, z0: 1.2, d: 14, cz: 8.2, h1: 4, h: 3.3, body: [0, 1.2, 24.8, 14], top: 16.4 };
+export const ceil = (f) => (f <= 1 ? 3.5 : 3);
 export const floorY = (f) => (f <= 1 ? 0.15 : HOUSE.h1 + (f - 2) * HOUSE.h);
 export const floorH = (f) => (f <= 1 ? HOUSE.h1 - 0.15 : HOUSE.h);
 

@@ -1,6 +1,6 @@
 # Quvasoy: savdo ofisi uchun 3D taqdimot
 
-6 ta uy, har birida 1-qavat do'konlar (6 ta), 2–6-qavatlar xonadonlar (50 ta). Ishga tushirish: `npm i && npm run dev`, tekshirish: `node --test`, yig'ish: `npm run build`.
+6 ta uy, har birida 1-qavat do'konlar (6 ta), 2–5-qavatlar xonadonlar (40 ta). Ishga tushirish: `npm i && npm run dev`, tekshirish: `node --test`, yig'ish: `npm run build`.
 
 - `src/plans.js`: AutoCAD chizmalaridan devor, eshik, deraza, xona o'lchamlari (A blok; B blok ko'zgu aksi). 3D, 2D chizma va maydonlar shu bitta manbadan.
 - `src/data.js`: uylar joyi, narx va holatlar. **Narx, holat va raqamlar hozircha namuna**, `loadUnits()` keyin UYSOT'dan oladi.

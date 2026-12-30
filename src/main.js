@@ -9,7 +9,7 @@ import { interior, coreInterior, CORE_LAMPS, dimMat } from './interior.js';
 import { buildSite } from './site.js';
 import { buildLife } from './life.js';
 import { buildEnv } from './env.js';
-import { loadFurniture } from './furniture.js';
+import { loadFurniture, joinFurniture } from './furniture.js';
 import { dispose, setRoomLamps } from './kit.js';
 import { mountUI, uz } from './ui.js';
 
@@ -74,14 +74,14 @@ function addLabel(l, parent) {
 
 // --- qirqim: bino joyida turadi, kesuvchi tekislik tepadan tanlangan qavatgacha silliq tushadi
 renderer.localClippingEnabled = true;
-const FULL = 24, TOP = 23.4, CUT_TIME = 1.7;
+const FULL = 22.2, TOP = 21.6, CUT_TIME = 1.7;
 for (const b of blocks.values()) {
   b.cut = { y: FULL, from: FULL, to: FULL, t: 1, plane: new T.Plane(new T.Vector3(0, -1, 0), FULL), mats: new Map(), on: false };
   b.body.traverse((m) => { if (m.isMesh) m.userData.mat = m.material; });
 }
 function setCut(blockId, floor) {
   for (const b of blocks.values()) {
-    const c = b.cut, to = b.id === blockId && floor ? floorY(floor) + 0.03 : FULL;
+    const c = b.cut, to = b.id === blockId && floor ? floorY(floor) + (floor === 1 ? 0.012 : 0.03) : FULL;
     if (to !== c.to) Object.assign(c, { from: Math.min(c.y, TOP), to, t: 0 });
   }
 }
@@ -102,7 +102,7 @@ function updateCut(dt) {
     b.cap.visible = c.on; b.cap.position.y = c.y;
   }
   // ichki ko'rinish tekislik shu qavatga yetganda ochiladi (yuqoridan ham, pastdan ham)
-  if (holder) { const y = blocks.get(state.block).cut.y - holder.position.y; holder.visible = y < 2.75 && y > -0.005; }
+  if (holder) { const y = blocks.get(state.block).cut.y - holder.position.y; holder.visible = y < 2.75 && y > -0.03; }
 }
 let holder = null;
 let pending = null;
@@ -114,9 +114,9 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
   if (view === 'floor' || view === 'unit') {
     const show = units.filter((u) => u.block === block && u.floor === floor && (view === 'floor' || u === unit));
     holder = new T.Group(); holder.position.y = y + 0.02; b.inner.add(holder);
-    for (const u of show) { const it = interior(u); holder.add(it.group); it.furniture.visible = state.furniture; it.lines.visible = false; it.unit = u; if (view === 'unit') it.labels.forEach((l) => addLabel(l, it.group)); else addLabel({ type: 'unit', text: u.kind === 'shop' ? `Do'kon ${u.no}` : `${u.no}-xonadon`, sub: `${u.rooms ? `${u.rooms} xona, ` : ''}${u.area.toFixed(1)} m²`, color: STATUS[u.status].color, pos: new T.Vector3(u.plan.pick[0] + u.plan.pick[2] / 2, 0.05, u.plan.pick[1] + u.plan.pick[3] / 2) }, it.group); open.push(it); }
-    if (view === 'floor') holder.add(coreInterior(floor));
-    open.push({ group: holder, furniture: null, lines: null });
+    for (const u of show) { const it = interior(u, view === 'floor'); holder.add(it.group); it.furniture.visible = state.furniture; it.lines.visible = false; it.unit = u; if (view === 'unit') it.labels.forEach((l) => addLabel(l, it.group)); else addLabel({ type: 'unit', text: u.kind === 'shop' ? `Do'kon ${u.no}` : `${u.no}-xonadon`, sub: `${u.rooms ? `${u.rooms} xona, ` : ''}${u.area.toFixed(1)} m²`, color: STATUS[u.status].color, pos: new T.Vector3(u.plan.pick[0] + u.plan.pick[2] / 2, 0.05, u.plan.pick[1] + u.plan.pick[3] / 2) }, it.group); open.push(it); }
+    let all = null; if (view === 'floor') { holder.add(coreInterior(floor)); all = joinFurniture(open); for (const it of open) { it.furniture.removeFromParent(); it.furniture = null; } holder.add(all); }
+    open.push({ group: holder, furniture: all, lines: null });
     holder.updateMatrixWorld(true);
     const world = (l, o) => { const a = o.localToWorld(new T.Vector3(l.r[0], 0, l.r[1])), c = o.localToWorld(new T.Vector3(l.r[2], 0, l.r[3])); return { p: o.localToWorld(new T.Vector3(l.x, 2.25, l.z)), r: [Math.min(a.x, c.x), Math.min(a.z, c.z), Math.max(a.x, c.x), Math.max(a.z, c.z)] }; };
     setRoomLamps([...open.flatMap((it) => (it.lamps ?? []).map((l) => world(l, it.group))), ...(view === 'floor' ? CORE_LAMPS.map((l) => world(l, holder)) : [])]);

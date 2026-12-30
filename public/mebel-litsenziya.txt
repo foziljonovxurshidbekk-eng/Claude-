@@ -53,3 +53,5 @@ Manba: Sweet Home 3D mebel to'plamlari 1.8 (sweethome3d.com). Modellar o'lchami,
 
 CC-0: https://creativecommons.org/publicdomain/zero/1.0/
 CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/
+
+Interyer teksturalari: Poly Haven (CC0): oak_wood_planks, herringbone_parquet, white_oak_veneer, clay_plaster, white_plaster_02, floor concrete; fitout-assets paketi orqali.

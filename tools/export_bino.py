@@ -1,6 +1,7 @@
-"""Maketdagi binoni (Blok) va brend yozuvlarini O'ZGARTIRMASDAN chiqaradi, hamda derazalar ko'rinishi va soya (AO) xaritasini."""
+"""Maketdagi binoni (Blok) va brend yozuvlarini chiqaradi (moslash.py: chizma o'lchami, 5 qavat), hamda derazalar ko'rinishi va soya (AO) xaritasini."""
 import bpy,sys,json,base64,collections,re,os,math
 import numpy as np
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from moslash import adapt
 SRC,OUT=sys.argv[1:3]; W=set(sys.argv[3].split(','))
 bpy.ops.wm.open_mainfile(filepath=SRC,use_scripts=False); sc=bpy.context.scene; dg=bpy.context.evaluated_depsgraph_get()
 def tris(o):
@@ -21,6 +22,7 @@ if 'geo' in W:
     for o in objs:
         v,t,mi,nm=tris(o)
         if o.name.startswith('belgi_') and v[:,0].mean()<-30: continue
+        v,keep=adapt(o.name,v,t); ok=keep[t[:,0]]; t,mi=t[ok],mi[ok]
         n+=o.name.startswith('belgi_')
         for k in np.unique(mi):
             tt=t[mi==k]; use,inv=np.unique(tt,return_inverse=True); key=nm[min(k,len(nm)-1)]

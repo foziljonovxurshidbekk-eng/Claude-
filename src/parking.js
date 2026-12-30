@@ -30,8 +30,9 @@ export function extraLines() {
   }
   return q;
 }
-const rnd = (n) => { const v = Math.sin(n * 91.17 + 4.3) * 43758.5453; return v - Math.floor(v); };
-/** Joylarning bir qismida mashina turadi, har doim chiziq ichida. */
+/** Turgan mashinalar ataylab kam: hovlida 2 ta, do'konlar oldida 1 ta. Joylar soni: stalls(). */
 export function parkedCars() {
-  return stalls().flatMap((p, i) => (rnd(i) < (p.kind === 'kocha' ? 0.3 : 0.5) ? [{ m: Math.floor(rnd(i + 0.5) * 5), x: p.x + SHIFT, y: 0.02, z: -p.y, a: p.a + (rnd(i + 0.25) < 0.3 ? Math.PI : 0) }] : []));
+  const all = stalls();
+  return Array.from({ length: YARDS }, (_, i) => { const own = all.filter((p) => p.yard === i), yard = own.filter((p) => p.kind !== 'kocha'), shop = own.filter((p) => p.kind === 'kocha'); return [yard[(3 + i * 5) % 13], yard.at(-2 - (i % 4)), shop[(4 + i * 7) % 18]]; })
+    .flat().map((p, i) => ({ m: (i * 2 + Math.floor(i / 5)) % 5, x: p.x + SHIFT, y: 0.02, z: -p.y, a: p.a }));
 }

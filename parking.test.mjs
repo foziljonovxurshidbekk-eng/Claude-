@@ -7,4 +7,5 @@ const apart = (A, B) => [A, B].some((P) => [0, 1].some((k) => { const n = [P[k +
 test('har hovlida 38-39 ta joy', () => { for (let i = 0; i < YARDS; i++) { const n = stalls().filter((p) => p.yard === i && p.kind !== 'kocha').length; assert.ok(n === (i ? 38 : 39), `${i}: ${n}`); } });
 test('mashinalar bolalar maydonchasiga chiqmaydi', () => { for (const p of stalls()) for (const [x, y] of corners(p)) for (let i = 0; i < YARDS; i++) { const u = x + STEP * i; assert.ok(!(u > -24.08 && u < 23.39 && y > -39.29 && y < -15.22), `${p.kind} ${p.x} ${p.y}`); } });
 test('joylar bir-birini bosmaydi', () => { const c = stalls().map(corners); c.forEach((a, i) => c.slice(i + 1).forEach((b) => { if (Math.hypot(a[0][0] - b[0][0], a[0][1] - b[0][1]) < 12) assert.ok(apart(a, b)); })); });
-test('mashinalar soni', () => { const n = parkedCars().length; assert.ok(n > 100 && n < 200, String(n)); });
+test('jami joylar', () => { const n = (k) => stalls().filter((p) => (p.kind === 'kocha') === k).length; assert.equal(n(false), 229); assert.equal(n(true), 108); });
+test('mashinalar soni', () => { const n = parkedCars().length; assert.ok(n === 18, String(n)); });

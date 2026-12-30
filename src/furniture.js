@@ -107,11 +107,31 @@ const make = {
 const mirror = std({ color: '#d5dcde', metalness: 1, roughness: 0.03 });
 const SOFT = new Set(['rug', 'mat', 'towel', 'tvwall']);
 
+/** Qavat ko'rinishi uchun yengil nusxa: mayda uchlar bitta to'rga yig'iladi, uzoqdan farqi bilinmaydi. */
+const LITE = new WeakMap();
+function lite(g) {
+  if (LITE.has(g)) return LITE.get(g); let r = g; const p = g.attributes.position, n = g.index ? g.index.count : p.count;
+  if (n > 900) {
+    g.computeBoundingBox(); const s = g.boundingBox.getSize(new T.Vector3()), q = Math.max(s.x, s.y, s.z) / 44, first = new Map(), to = new Uint32Array(p.count), ix = [];
+    for (let i = 0; i < p.count; i++) { const k = `${Math.round(p.getX(i) / q)},${Math.round(p.getY(i) / q)},${Math.round(p.getZ(i) / q)}`; if (!first.has(k)) first.set(k, i); to[i] = first.get(k); }
+    const at = (i) => to[g.index ? g.index.getX(i) : i], seen = new Set(); for (let i = 0; i < n; i += 3) { const a = at(i), b = at(i + 1), c = at(i + 2); if (a === b || b === c || a === c) continue; const k = [a, b, c].sort((x, y) => x - y).join(); if (!seen.has(k)) { seen.add(k); ix.push(a, b, c); } }
+    r = g.clone(); r.setIndex(ix);
+  }
+  LITE.set(g, r); return r;
+}
+/** Bir nechta xonadon mebelini materiallar bo'yicha bitta guruhga yig'adi. items: [{ group, furniture }] */
+export function joinFurniture(items) {
+  const by = new Map(), out = new T.Group();
+  for (const { group, furniture } of items) for (const m of furniture.children) { if (!by.has(m.material)) by.set(m.material, []); by.get(m.material).push(m.geometry.translate(group.position.x, 0, group.position.z)); }
+  for (const [mat, list] of by) { const m = new T.Mesh(mergeGeometries(list), mat); m.castShadow = !mat.transparent; m.receiveShadow = true; out.add(m); list.forEach((k) => k.dispose()); }
+  return out;
+}
+
 /** Xonadon mebeli: bir materialdagi hamma detallar bitta shaklga yig'iladi (tez chizilishi uchun). */
-export function furnish(plan) {
+export function furnish(plan, light = false) {
   const g = new T.Group(), boxes = (g.userData.boxes = []), b3 = new T.Box3(), by = new Map(), o = new T.Object3D(), c = new T.Object3D(); o.add(c);
   const one = (t, x, z, a, l, n, y0 = 0.015) => {
-    const area = new T.Box3(), put = (mat, geo) => { const k = geo.clone(); k.applyMatrix4(c.matrixWorld); if (!k.index) k.setIndex([...Array(k.attributes.position.count).keys()]); k.computeBoundingBox(); area.union(b3.copy(k.boundingBox)); if (!by.has(mat)) by.set(mat, []); by.get(mat).push(k); };
+    const area = new T.Box3(), put = (mat, geo) => { const k = (light ? lite(geo) : geo).clone(); k.applyMatrix4(c.matrixWorld); if (!k.index) k.setIndex([...Array(k.attributes.position.count).keys()]); k.computeBoundingBox(); area.union(b3.copy(k.boundingBox)); if (!by.has(mat)) by.set(mat, []); by.get(mat).push(k); };
     const at = (px, py, pz, ry, s) => { o.position.set(x, y0, z); o.rotation.y = T.MathUtils.degToRad(a); c.position.set(px, py, pz); c.rotation.set(0, T.MathUtils.degToRad(ry), 0); Array.isArray(s) ? c.scale.set(...s) : c.scale.setScalar(s); o.updateMatrixWorld(true); };
     const m = (id, px, py, pz, ry = 0, s = 1) => { at(px, py, pz, ry, s); for (const [mat, geo] of model(id)) put(mat, geo); };
     const p = (mat, geo, px, py, pz) => { at(px, py, pz, 0, 1); put(mat, geo); };

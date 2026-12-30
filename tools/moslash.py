@@ -1,0 +1,59 @@
+"""Maket binosini AutoCAD chizmasidagi o'lchamga va 5 qavatga moslaydi. Shakl, bezak va tartib o'zgarmaydi: deraza, erker va balkonlar chizmadagi
+o'z o'rniga suriladi (uzunlik 52.3 -> 49.8 m, chuqurlik 12.8 -> 14 m), eng yuqoridagi turar joy qavati olinadi, xonadon shifti 3 m bo'ladi."""
+import numpy as np
+A, B = 15.93, 18.93                     # olinadigan qavat (maket balandligi)
+BASE, EXTRA, SLAB = 4.0, 0.3, (2.75, 3.0)  # har qavatda deraza ustidagi qism 30 sm uzayadi
+_x = [(0.04, .04), (1.19, 1.1), (2.58, 2.4), (2.87, 3.13), (3.7, 4.4), (4.9, 5.8), (5.9, 6.08), (5.94, 6.1), (7.2, 7.35), (8.75, 8.65), (10.2, 9.9), (11.75, 11.45), (13.65, 13.55), (15.15, 15.1), (16.35, 16.34), (17.9, 17.65), (19.13, 18.9), (19.18, 18.92), (20.03, 19.19), (21.23, 20.6), (22.25, 21.87), (23.4, 22.6), (24.85, 23.89), (26.14, 24.9), (27.14, 25.9)]
+_n = [(0.04, .04), (1.29, 1.1), (2.74, 2.4), (3.89, 3.13), (4.91, 4.4), (6.11, 5.8), (6.96, 6.08), (7.01, 6.1), (8.24, 7.35), (9.79, 8.65), (10.99, 9.9), (12.49, 11.45), (14.39, 13.55), (15.94, 15.1), (17.39, 16.34), (18.94, 17.65), (20.2, 18.9), (20.24, 18.92), (21.24, 19.19), (22.44, 20.6), (23.29, 21.87), (23.56, 22.6), (24.95, 23.89), (26.14, 24.9), (27.14, 25.9)]
+KX = np.array([(-a, -b) for a, b in reversed(_n)] + _x)
+KZ = np.array([(-6.4, -7), (-.74, .4), (.74, 1.7), (6.4, 7)])  # three.js z: + hovli
+def fx(x): return np.interp(x, KX[:, 0], KX[:, 1])
+def y1(y): y = np.asarray(y, float); return np.where(y <= A, y, np.where(y >= B, y - (B - A), A))
+def fy(y):
+    y = y1(y); out = y.copy(); top = BASE + 3 * 4
+    for f in range(4): out = out + EXTRA * np.clip((y - BASE - 3 * f - SLAB[0]) / (SLAB[1] - SLAB[0]) if f < 3 else (y - 15.75) / (A - 15.75), 0, 1)
+    return out
+def fz(z): return np.interp(z, KZ[:, 0], KZ[:, 1])
+ERKER = [(-20.3, -15.9), (-11.05, -6.9), (5.85, 10.25), (15.1, 19.25)]
+YAXLIT = ('belgi_', 'balkon', 'tutqich', 'panjara', 'yon_tutqich', 'yon_panjara', 'fin', 'soyabon', 'dokon_mahsulot', 'dokon_javon', 'dokon_tutqich')
+def comps(n, t):
+    p = np.arange(n)
+    while True:
+        m = p[t].min(1); o = p.copy()
+        for c in range(3): np.minimum.at(p, t[:, c], m)
+        p = p[p]
+        if (o == p).all(): return p
+def adapt(name, v, t):
+    """v: Blender koordinatasi. Qaytaradi: yangi v va qoladigan uchburchaklar maskasi."""
+    x, y, z = v[:, 0].astype(float), v[:, 2].astype(float), -v[:, 1].astype(float); X, Y, Z = fx(x), fy(y), fz(z); keep = np.ones(len(v), bool)
+    lab = np.zeros(len(v), int) if name.startswith('belgi_') else comps(len(v), t)
+    order = np.argsort(lab, kind='stable'); cuts = np.flatnonzero(np.diff(lab[order])) + 1
+    for q in np.split(order, cuts):
+        lo, hi = y[q].min(), y[q].max(); ins = min(hi, B) - max(lo, A)
+        if hi - lo < 3.6 and ins > 0 and ins >= .6 * (hi - lo) or (A <= lo and hi <= B): keep[q] = False; continue
+        if name.startswith(YAXLIT):
+            c = (x[q].min() + x[q].max()) / 2; w = x[q].max() - x[q].min()
+            if w < 2: X[q] = x[q] + fx(c) - c
+        a, b, cx = z[q].min(), z[q].max(), (x[q].min() + x[q].max()) / 2; side = 1 if a + b > 0 else -1; far = max(abs(a), abs(b))
+        if far > 6.4 + 1e-3 and not (a < -6.4 and b > 6.4 and hi - lo > 3.6):
+            bay = not name.startswith(('balkon', 'tutqich', 'panjara', 'yon_', 'fin', 'soyabon', 'kirish', 'zina', 'minora')) and far > 6.99 and any(l < cx < r for l, r in ERKER)
+            m = np.abs(z[q]) > 6.38; big = np.abs(z[q]) > 6.75
+            Z[q] = np.where(m, z[q] + side * .6, Z[q])
+            if bay: Z[q] = np.where(big, z[q] + side * 1.1, Z[q])
+            elif min(abs(a), abs(b)) > 6: Z[q] = z[q] + side * .6
+    return np.stack([X, -Z, Y], 1).astype('f'), keep
+def warp_images(folder, out):
+    from PIL import Image
+    top0, H1 = 21.5, float(fy(21.5)); hw0, hw1 = 26.3, float(fx(26.3))
+    inv = lambda f, lo, hi, u: np.interp(u, f(np.linspace(lo, hi, 20001)), np.linspace(lo, hi, 20001))
+    def go(im, ax, ay):  # ax: gorizontal o'q funksiyasi, ay: vertikal
+        a = np.asarray(im); h, w = a.shape[:2]; return Image.fromarray(a[np.clip((ay * h).astype(int), 0, h - 1)][:, np.clip((ax * w).astype(int), 0, w - 1)])
+    row = lambda n: 1 - inv(fy, 0, top0, H1 * (1 - (np.arange(n) + .5) / n)) / top0
+    col = lambda n, s: (s * inv(fx, -hw0, hw0, s * (-hw1 + 2 * hw1 * (np.arange(n) + .5) / n)) + hw0) / (2 * hw0)
+    for k, s in (('old', 1), ('orqa', -1)): im = Image.open(f'{folder}/oyna-{k}.webp').convert('RGB'); go(im, col(im.width, s), row(im.height)).save(f'{out}/oyna-{k}.webp', quality=88)
+    im = Image.open(f'{folder}/oyna-yon.webp').convert('RGB'); n = im.width; z = inv(fz, -6.4, 6.4, 7 - 14 * (np.arange(n) + .5) / n); go(im, .5 - z / 12.8, row(im.height)).save(f'{out}/oyna-yon.webp', quality=88)
+    im = Image.open(f'{folder}/ao.webp').convert('RGB'); r = Image.new('RGB', im.size, 'white')
+    for k, s in ((0, 1), (1, -1)): p = im.crop((0, 645 * k, 1578, 645 * k + 645)); r.paste(go(p, col(1578, s), row(645)), (0, 645 * k))
+    r.save(f'{out}/ao.webp', quality=88); print('balandlik', H1, 'yarim en', hw1)
+if __name__ == '__main__':
+    import sys; warp_images(*sys.argv[1:3])

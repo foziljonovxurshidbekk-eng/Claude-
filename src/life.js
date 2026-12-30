@@ -18,7 +18,7 @@ export async function buildLife(scene, site) {
   for (const b of BLOCKS) for (let i = 0; i < 4; i++) { const c = [b.x - 8, 23]; people.push(base({ kid: true, who: KIDS[(i + b.id) % 3], c, x: c[0] + R(-6, 6), y: 0.18, z: c[1] + R(-4, 5), tx: c[0], tz: c[1], v: R(2, 2.6), k: R(0.86, 0.98), pause: R(0, 4) })); }
   const indoor = [0, 1, 2].map((i) => base({ indoor: true, who: ADULTS[i], on: false, k: 1 })); people.push(...indoor);
 
-  const moving = []; LANES.forEach(([z, dir, v], l) => { const n = l < 2 ? 6 : 1; for (let i = 0; i < n; i++) moving.push({ z, dir, v: v * R(0.97, 1.03), x: -EDGE + ((i + R(0.1, 0.8)) * 2 * EDGE) / n, m: (i * 2 + l) % 5, y: 0.02, a: dir > 0 ? 0 : Math.PI }); });
+  const moving = []; LANES.forEach(([z, dir, v], l) => { const n = [2, 1, 1, 0][l]; for (let i = 0; i < n; i++) moving.push({ z, dir, v: v * R(0.97, 1.03), x: -EDGE + ((i + R(0.1, 0.8)) * 2 * EDGE) / n, m: (i * 2 + l) % 5, y: 0.02, a: dir > 0 ? 0 : Math.PI }); });
   const [crowd, fleet] = await Promise.all([buildCrowd(scene, people), buildCars(scene, [...site.parked, ...moving])]);
 
   const tread = (p, s) => { const q = crowd.stride(p.who); p.clip = 'walk'; p.phase += s / ((q.walk || 1.4) * p.k); }, rest = (p, dt) => { if (p.clip !== 'idle') { p.clip = 'idle'; p.phase = R(0, 2); } p.phase += dt / crowd.stride(p.who).idle; };

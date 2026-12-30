@@ -10,33 +10,17 @@ export function canvasTex(size, draw, metres) {
   t.repeat.set(1 / metres, 1 / metres);
   return t;
 }
-const rand = (a, b) => a + Math.random() * (b - a);
-const speck = (g, s, n, a) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},${rand(0, a)})`; g.fillRect(rand(0, s), rand(0, s), 2, 2); } };
 
-const wood = canvasTex(2048, (g, s) => { // eman parket: 8 qator, har taxtaning toli va rangi boshqa
-  const rows = 8, h = s / rows;
-  for (let i = 0; i < rows; i++) { const off = ((i * 0.37) % 1) * (s / 2);
-    for (let j = 0; j < 2; j++) { const tone = rand(-5, 5), hue = rand(29, 34), x0 = j * (s / 2) + off, seed = [...Array(46)].map(() => [rand(0, h), rand(0.4, 2.2), rand(0.03, 0.16), rand(0, 6), rand(1, 7)]);
-      for (const dx of [0, s]) { g.save(); g.beginPath(); g.rect(x0 - dx, i * h, s / 2, h); g.clip(); g.fillStyle = `hsl(${hue} 34% ${57 + tone}%)`; g.fillRect(x0 - dx, i * h, s / 2, h);
-        for (const [y, w, a, ph, am] of seed) { g.strokeStyle = `rgba(92,58,28,${a})`; g.lineWidth = w; g.beginPath(); for (let u = 0; u <= s / 2; u += 32) { const yy = i * h + y + Math.sin(u / 190 + ph) * am; u ? g.lineTo(x0 - dx + u, yy) : g.moveTo(x0 - dx + u, yy); } g.stroke(); }
-        g.fillStyle = 'rgba(48,30,16,.75)'; g.fillRect(x0 - dx, i * h, 3, h); g.restore(); } }
-    g.fillStyle = 'rgba(48,30,16,.7)'; g.fillRect(0, i * h, s, 3); }
-}, 1.9);
-const tile = canvasTex(1024, (g, s) => { // 60x60 keramogranit, yengil tomirli
-  for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { g.fillStyle = `hsl(38 9% ${rand(83, 86)}%)`; g.fillRect(x * s / 2, y * s / 2, s / 2, s / 2); }
-  speck(g, s, 9000, 0.035); for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(150,138,120,${rand(0.05, 0.16)})`; g.lineWidth = rand(1, 5); g.beginPath(); let x = rand(0, s), y = rand(0, s); g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += rand(-90, 110); y += rand(-70, 90); g.lineTo(x, y); } g.stroke(); }
-  g.fillStyle = '#a7a299'; for (const p of [0, s / 2]) { g.fillRect(p, 0, 4, s); g.fillRect(0, p, s, 4); }
-}, 1.2);
-const plaster = canvasTex(256, (g, s) => { g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); speck(g, s, 6000, 0.05); }, 2);
 const S = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.85, ...o });
 export const M = {
   deck: baked('balkon_yogoch', 4), pvc: S('#f4f4f2', { roughness: 0.4 }), iron: S('#2a2b2d', { roughness: 0.5, metalness: 0.4 }),
   band: S('#57534e'), roof: S('#777b7e'),
   frame: S('#3a3c3f', { roughness: 0.5 }),
   rail: S('#bcd0d4', { transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.3, depthWrite: false }),
-  wall: S('#f1eee8'), cap: S('#3b4245'), clear: S('#a9c6cf', { transparent: true, opacity: 0.35, roughness: 0.05, depthWrite: false }),
-  wood: S('#fff', { map: wood, bumpMap: wood, bumpScale: 0.7, roughness: 0.46 }), tile: S('#efece6', { map: tile, bumpMap: tile, bumpScale: 0.5, roughness: 0.26 }), hall: S('#d3c8b6', { map: tile, bumpMap: tile, bumpScale: 0.5, roughness: 0.3 }),
-  door: S('#a9835c', { roughness: 0.6 }), core: S('#b9bcbb', { map: tile }), steel: S('#9aa2a6', { metalness: 0.7, roughness: 0.35 }),
+  wall: baked('i_suvoq', 1.6, { normalScale: new T.Vector2(0.22, 0.22) }, false), cap: S('#3b4245'), clear: S('#a9c6cf', { transparent: true, opacity: 0.35, roughness: 0.05, depthWrite: false }),
+  // interyer: Poly Haven suratlaridan (tools/interyer_teksturalari.py)
+  wood: baked('i_eman', 1.7, {}, false), parquet: baked('i_archa', 1.7, {}, false), tile: baked('i_plitka', 1.2, {}, false), hall: baked('i_dahliz', 1.2, {}, false), kafel: baked('i_kafel', 1.2, {}, false), plinth: S('#f3f0ea', { roughness: 0.4 }),
+  door: baked('i_eshik', 1, {}, false), core: baked('i_dahliz', 1.2, { color: '#c9ccca' }, false), steel: S('#8b9296', { metalness: 0.35, roughness: 0.6 }),
   paving: baked('yolak', 6), grass: baked('maysa', 16), asphalt: baked('asfalt', 16), line: baked('chiziq', 4),
 };
 
@@ -61,7 +45,7 @@ export function roomLit(mat) {
   };
   mat.customProgramCacheKey = () => 'room'; return mat;
 }
-for (const k of ['wall', 'wood', 'tile', 'hall', 'door', 'core', 'steel']) roomLit(M[k]);
+for (const k of ['wall', 'wood', 'parquet', 'tile', 'hall', 'kafel', 'plinth', 'door', 'core', 'steel']) roomLit(M[k]);
 
 /** Quti: UV'lar metrda, shuning uchun teksturalar cho'zilmaydi. */
 export function box(w, h, d, x, y, z) {
@@ -104,6 +88,7 @@ export function addOpening(b, o, H, { wall, under = wall, cap, inside = false })
     if (o.t === 'gap') return;
     if (!inside) { put(M.iron, 0, L, y0, y1, 0.08); return; }
     if (H <= y1 + 0.01 && cap) return;
+    put(M.door, 0, 0.04, 0, y1, t + 0.05); put(M.door, L - 0.04, L, 0, y1, t + 0.05); put(M.door, 0.04, L - 0.04, y1 - 0.04, y1, t + 0.05); // eshik romi
     for (const [hinge, len] of o.two ? [[0, L / 2], [1, L / 2]] : [[o.h ?? 0, L]]) { // ochiq tabaqa
       const leaf = len - 0.05, u = hinge ? L - 0.03 : 0.03, off = o.s * (leaf / 2 + t / 2);
       if (horiz) b.box(M.door, 0.045, y1 - 0.04, leaf, x + u, y1 / 2, z + d / 2 + off); else b.box(M.door, leaf, y1 - 0.04, 0.045, x + w / 2 + off, y1 / 2, z + u);

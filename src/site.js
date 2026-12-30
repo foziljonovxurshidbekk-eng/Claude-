@@ -28,6 +28,13 @@ function leaves(g) {
   return n.setAttribute('normal', new T.BufferAttribute(nr, 3)).setAttribute('uv', new T.BufferAttribute(new Float32Array((a.length / 3) * 2), 2));
 }
 
+/** Uzoq uchun yengil nusxa: har step-barg qoladi va hajm yo'qolmasligi uchun kattalashadi. */
+function thin(g, step, grow) {
+  const p = g.attributes.position.array, n = g.attributes.normal.array, P = [], N = [];
+  for (let t = 0; t * 9 < p.length; t += step) { const i = t * 9, c = [0, 1, 2].map((k) => (p[i + k] + p[i + 3 + k] + p[i + 6 + k]) / 3); for (let v = 0; v < 9; v++) { P.push(c[v % 3] + (p[i + v] - c[v % 3]) * grow); N.push(n[i + v]); } }
+  return new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(P, 3)).setAttribute('normal', new T.Float32BufferAttribute(N, 3)).setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((P.length / 3) * 2), 2));
+}
+
 export async function buildSite(scene) {
   const files = import.meta.glob('./maket/*.json', { import: 'default' }), load = (n) => files[`./maket/${n}.json`]();
   const names = ['site', 'Daraxt0', 'Daraxt1', 'Daraxt2', 'Daraxt3', 'Terak', 'Buta', 'Chiroq', 'Oriq'];
@@ -40,19 +47,21 @@ export async function buildSite(scene) {
   const hillMat = new T.MeshBasicMaterial({ color: '#a9bccb', fog: false }), hills = new T.Group(); for (const v of Object.values(D.site.hills)) hills.add(new T.Mesh(geo(v), hillMat)); hills.scale.set(0.24, 0.2, 0.24); scene.add(hills);
 
   // Takrorlanadigan narsalar: 100 m lik bo'laklarga bo'linadi (ko'rinmagani chizilmaydi), uzoqda siyrak nusxasi chiqadi
-  const o = new T.Object3D(), lod = [];
+  const o = new T.Object3D(), lod = [], shade = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide });
   const place = (list, lods, { shadow = true, at = [] } = {}) => {
     const cells = new Map(), size = lods.length > 1 ? 45 : 140; for (const q of list) { const k = `${Math.floor(q[0] / size)},${Math.floor(q[2] / size)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(q); }
     for (const c of cells.values()) {
-      const sets = lods.map((ps, d) => ps.map(([g, mat]) => { const m = new T.InstancedMesh(g, mat, c.length); c.forEach(([x, y, z, a, k], i) => { o.position.set(x, y, z); o.rotation.set(0, a, 0); o.scale.setScalar(k); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.computeBoundingSphere(); m.castShadow = shadow; m.receiveShadow = !!shadow; root.add(m); return m; }));
+      const sets = lods.map((ps, d) => ps.map(([g, mat]) => { const m = new T.InstancedMesh(g, mat, c.length); c.forEach(([x, y, z, a, k], i) => { o.position.set(x, y, z); o.rotation.set(0, a, 0); o.scale.setScalar(k); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.computeBoundingSphere(); m.castShadow = shadow && lods.length < 2; m.receiveShadow = !!shadow; root.add(m); return m; }));
+      if (lods.length > 1 && shadow) for (const x of sets[2]) { const m = new T.InstancedMesh(x.geometry, shade, c.length); m.instanceMatrix = x.instanceMatrix; m.computeBoundingSphere(); m.castShadow = true; m.onBeforeShadow = () => { m.count = c.length; }; m.onBeforeRender = () => { m.count = 0; }; root.add(m); } // soyani doim yengil nusxa beradi
       if (lods.length > 1) { const s = sets[0][0].boundingSphere.center.clone(); lod.push({ sets, at, c: s.setX(s.x + SHIFT) }); }
     }
   };
   // barglar uch zichlikda: yaqinda maketdagidek qalin
   const inst = D.site.inst, parts = (d) => Object.entries(d).map(([k, v]) => [flatGeo(geo(v)), NAMES[k]]);
+  const light = (lods, step, grow) => [...lods, lods.at(-1).filter(([, m]) => m !== trunk).map(([g, m]) => [thin(g, step, grow), m])];
   const tree = (d) => { const wood = d.tana ? [[flatGeo(geo(d.tana)), trunk]] : []; return [0, 1, 2].map((q) => [...wood, ...Object.entries(d).filter(([k]) => k.endsWith(`|${q}`)).map(([k, v]) => [leaves(geo(v)), NAMES[k.split('|')[0]]])]); };
-  for (const n of [0, 1, 2, 3]) place(inst[`Daraxt${n}`], tree(D[`Daraxt${n}`]), { at: [42, 110] });
-  place(inst.Terak, tree(D.Terak), { shadow: false, at: [60, 170] }); place(inst.Buta, tree(D.Buta), { at: [40, 110] }); place(inst.Chiroq, [parts(D.Chiroq)]); place(inst.Oriq, [parts(D.Oriq)]);
+  for (const n of [0, 1, 2, 3]) place(inst[`Daraxt${n}`], light(tree(D[`Daraxt${n}`]), 3, 1.7), { at: [24, 75, 190] });
+  place(inst.Terak, light(tree(D.Terak), 5, 2.1), { shadow: false, at: [35, 80, 130] }); place(inst.Buta, tree(D.Buta), { at: [24, 80] }); place(inst.Chiroq, [parts(D.Chiroq)]); place(inst.Oriq, [parts(D.Oriq)]);
   // Parkovka: mashinalar faqat chiziqlar ichida, yetishmagan chiziqlar qo'shiladi
   const parked = parkedCars(), lines = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(extraLines().flatMap(([a, b, c, d]) => [a, b, c, a, c, d].flatMap(([x, y]) => [x, 0.015, -y])), 3));
   const lineMesh = new T.Mesh(flatGeo(lines.setIndex([...Array(lines.attributes.position.count).keys()])), NAMES.chiziq); lineMesh.receiveShadow = true; root.add(lineMesh);
@@ -66,7 +75,7 @@ export async function buildSite(scene) {
     parked, detail: 1, // sekin videokartada kamayadi: qalin barglar faqat yaqinda chiziladi
     update(dt, cam, night, hor) {
       wt.value += dt; pool.opacity = 0.42 * night; pools.visible = night > 0.02; hillMat.color.copy(hor).multiplyScalar(0.8);
-      for (const l of lod) { const d = cam.position.distanceTo(l.c) / this.detail, k = d < l.at[0] ? 0 : d < l.at[1] ? 1 : 2; l.sets.forEach((q, i) => q.forEach((m) => { m.visible = i === k; })); }
+      for (const l of lod) { const d = cam.position.distanceTo(l.c) / this.detail, k = l.at.filter((q) => d >= q).length; l.sets.forEach((q, i) => q.forEach((m) => { m.visible = i === k; })); }
     },
   };
 }
