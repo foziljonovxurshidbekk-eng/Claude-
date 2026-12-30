@@ -26,6 +26,8 @@ const leafMat = (name, color) => {
   const m = new T.MeshStandardMaterial({ map: load(name, { colorSpace: T.SRGBColorSpace }), color, roughness: 0.95, side: T.DoubleSide, shadowSide: T.DoubleSide, alphaTest: 0.38, envMapIntensity: 0.85 });
   // uzoqda barglar yo'qolib ketmasin: kichik mip'da shaffoflik kuchaytiriladi. Har daraxt rangi biroz farq qiladi. Qor ustki yuzaga tushadi
   patch(m, `{ vec2 q=fwidth(vMapUv)*512.; diffuseColor.a*=1.+max(0.,log2(max(q.x,q.y)))*.32; float v=nn(vW.xz*.11+4.)+.35*nn(vW.xz*1.3); diffuseColor.rgb*=mix(vec3(.92,.96,.78),vec3(1.18,1.1,.88),v/1.35); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.93),snowU*smoothstep(.25,.7,nn(vW.xz*3.+vW.y*2.))*.85); }`);
+  // Normal doim tojdan tashqariga qaraydi: orqasi ko'ringan barg teskari ag'darilib qorayib qolmaydi
+  const base = m.onBeforeCompile; m.onBeforeCompile = (s) => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal*=faceDirection;'); };
   return m;
 };
 export const leafMats = [leafMat('barg_ash', '#c2f5b4'), leafMat('barg_oak', '#bdf0b0'), leafMat('barg_terak', '#b4e8ac'), leafMat('barg_ash', '#a6d69c')];

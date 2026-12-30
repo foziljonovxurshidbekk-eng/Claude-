@@ -59,9 +59,9 @@ function shell() {
       continue;
     }
     if (k === 'mahsulot') { const p = q.attributes.position, c = new Float32Array(p.count * 3), col = new T.Color(); for (let i = 0; i < p.count; i++) { const b = Math.floor(i / 36), h = Math.abs(Math.sin(b * 78.233) * 43758.5) % 1, s = Math.abs(Math.sin(b * 12.99) * 9758.5) % 1; col.setHSL(h, 0.25 + s * 0.45, 0.16 + ((h * 7) % 1) * 0.3).toArray(c, i * 3); } q.setAttribute('color', new T.BufferAttribute(c, 3)); }
-    if (k === 'dokon_devor') { // uy yonidan ko'rinadigan tashqi yuzasi tunda yonmaydi
+    if (k === 'dokon_devor') { // uy yonidan ko'rinadigan tashqi yuzasi ichki bo'yoqda qolmaydi
       const p = q.attributes.position, end = (yes) => { const keep = []; for (let i = 0; i < p.count; i += 3) if ([0, 1, 2].every((j) => Math.abs(p.getX(i + j)) > 24.88) === yes) keep.push(i, i + 1, i + 2); const r = new T.BufferGeometry(); for (const [n, a] of Object.entries(q.attributes)) r.setAttribute(n, new T.Float32BufferAttribute(keep.flatMap((v) => [...a.array.slice(v * a.itemSize, (v + 1) * a.itemSize)]), a.itemSize)); return r; };
-      add(end(true), flat(k)); add(end(false), mats[k]); continue;
+      add(end(true).translate(0, 0, 4.548).scale(1.0036, 1.143, 1.05).translate(0, 0, -4.548), baked('tosh', 8)); // tashqariga ochiq yuzasi: fasad toshi add(end(false), mats[k]); continue;
     }
     let m = mats[k]; if (!m && k.startsWith('brend_')) { m = flat(k); m.emissive.copy(m.color); lit(m, 0, 0.35); }; if (!m) { console.warn('material', k); continue; }
     if (['oq_fasad', 'terrakota', 'tosh', 'kulrang_panel', 'balkon_yogoch', 'bordyur', 'chok'].includes(k)) { withAO(q); m.aoMap = ao; m.aoMapIntensity = 1; }
