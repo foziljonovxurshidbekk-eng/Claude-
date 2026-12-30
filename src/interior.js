@@ -5,7 +5,7 @@ import { furnish } from './furniture.js';
 
 export const CUT = 2.4; // devorlar shu balandlikda qirqiladi
 
-const dimMat = new T.LineBasicMaterial({ color: '#0b6b57', depthTest: false, transparent: true });
+export const dimMat = new T.LineBasicMaterial({ color: '#1b2023', depthTest: false, transparent: true });
 
 export function interior(unit) {
   const { plan } = unit, slot = SLOTS[unit.slot], g = new T.Group(), b = new Batch();
@@ -32,7 +32,7 @@ export function interior(unit) {
   };
   const dim = (v, x, z) => labels.push({ type: 'dim', text: v.toFixed(2), pos: new T.Vector3(x, y, z) });
   for (const q of netRooms(plan)) {
-    labels.push({ type: 'room', text: q.n, sub: `${q.area.toFixed(1)} m²`, pos: new T.Vector3(q.x + q.w / 2, 1, q.z + q.d / 2) });
+    labels.push({ type: 'room', text: q.n, sub: `${q.area.toFixed(1)} m²`, pos: new T.Vector3(q.x + q.w / 2, 0.9, q.z + q.d / 2) });
     const zl = q.z + 0.22, xl = q.x + 0.25;
     seg(q.x, zl, q.x + q.w, zl); dim(q.w, q.x + q.w * 0.62, zl);
     seg(xl, q.z, xl, q.z + q.d); dim(q.d, xl, q.z + q.d * 0.66);

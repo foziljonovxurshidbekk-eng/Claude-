@@ -1,15 +1,15 @@
-import '@fontsource-variable/onest';
+import '@fontsource-variable/sofia-sans-semi-condensed';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BLOCK } from './plans.js';
 import { loadUnits, STATUS } from './data.js';
 import { buildBlocks } from './building.js';
-import { interior, coreInterior, CORE_LAMPS } from './interior.js';
+import { interior, coreInterior, CORE_LAMPS, dimMat } from './interior.js';
 import { buildSite } from './site.js';
 import { buildLife } from './life.js';
 import { buildEnv } from './env.js';
 import { dispose, setRoomLamps } from './kit.js';
-import { mountUI } from './ui.js';
+import { mountUI, uz } from './ui.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -49,11 +49,20 @@ function flyTo(target, radius, phi, theta, dur = 2.4) {
   controls.enabled = false; controls.autoRotate = false;
 }
 const rad = T.MathUtils.degToRad;
-function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-const fit = (w, d) => { const t = Math.tan(rad(camera.fov / 2)), half = Math.hypot(w, d) / 2 / t; return Math.max(half * (innerHeight / Math.max(300, innerHeight - 120)) * 0.92, half / camera.aspect); };
+function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.setViewOffset(innerWidth, innerHeight, 0, STRIP / 2, innerWidth, innerHeight); }
+// Xonadon atrofida yozuvlar uchun, pastda esa qator uchun joy qoldiriladi
+const STRIP = 76;
+const fit = (w, d) => { const t = Math.tan(rad(camera.fov / 2)), half = Math.hypot(w, d) / 2 / t, side = innerWidth > 900 ? 210 : 120; return Math.max(half * (innerHeight / (innerHeight - STRIP - 50)) * 0.9, (half * innerHeight) / Math.max(200, innerWidth - side * 2)); };
 
-function clearOpen() { open.forEach((o) => dispose(o.group)); open = []; labels.forEach((l) => l.el.remove()); labels = []; }
-function addLabel(l, parent) { const el = document.createElement('div'); el.className = `lb lb-${l.type}`; if (l.sub) { el.append(l.text); const s = document.createElement('span'); s.textContent = l.sub; el.append(s); } else el.textContent = l.text; if (l.color) el.style.setProperty('--c', l.color); document.getElementById('labels').append(el); labels.push({ ...l, el, parent }); }
+function clearOpen() { open.forEach((o) => dispose(o.group)); open = []; labels.forEach((l) => { l.el.remove(); l.lead?.forEach((e) => e.remove()); }); labels = []; }
+const svgEl = (n, c) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); e.setAttribute('class', c); document.getElementById('leads').append(e); return e; };
+function addLabel(l, parent) {
+  const el = document.createElement('div'); el.className = `lb lb-${l.type}`; el.textContent = uz(l.text);
+  if (l.sub) { const s = document.createElement('span'); s.textContent = l.sub; el.append(s); }
+  if (l.color) el.style.setProperty('--c', l.color);
+  document.getElementById('labels').append(el);
+  labels.push({ ...l, el, parent, lead: l.type === 'dim' ? null : [svgEl('path', 'under'), svgEl('path', 'over'), svgEl('circle', 'dot')] });
+}
 
 // --- qirqim: bino joyida turadi, kesuvchi tekislik tepadan tanlangan qavatgacha silliq tushadi
 renderer.localClippingEnabled = true;
@@ -97,7 +106,7 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
   if (view === 'floor' || view === 'unit') {
     const show = units.filter((u) => u.block === block && u.floor === floor && (view === 'floor' || u === unit));
     holder = new T.Group(); holder.position.y = y + 0.02; b.inner.add(holder);
-    for (const u of show) { const it = interior(u); holder.add(it.group); it.furniture.visible = state.furniture; it.lines.visible = false; it.unit = u; if (view === 'unit') it.labels.forEach((l) => addLabel(l, it.group)); else addLabel({ type: 'unit', text: u.kind === 'shop' ? `Do'kon ${u.no}` : `№ ${u.no} · ${u.rooms} xona`, sub: `${u.area.toFixed(1)} m²`, color: STATUS[u.status].color, pos: new T.Vector3(u.plan.w / 2, 2.4, u.plan.d / 2) }, it.group); open.push(it); }
+    for (const u of show) { const it = interior(u); holder.add(it.group); it.furniture.visible = state.furniture; it.lines.visible = false; it.unit = u; if (view === 'unit') it.labels.forEach((l) => addLabel(l, it.group)); else addLabel({ type: 'unit', text: u.kind === 'shop' ? `Do'kon ${u.no}` : `${u.no}-xonadon`, sub: `${u.rooms ? `${u.rooms} xona, ` : ''}${u.area.toFixed(1)} m²`, color: STATUS[u.status].color, pos: new T.Vector3(u.plan.w / 2, 0.05, u.plan.d / 2) }, it.group); open.push(it); }
     if (view === 'floor') holder.add(coreInterior());
     open.push({ group: holder, furniture: null, lines: null });
     holder.updateMatrixWorld(true);
@@ -116,7 +125,7 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
 function limits() { const u = state.view === 'unit' || state.view === 'floor'; pending = u ? { minD: 7, maxD: 70, maxP: rad(58) } : { minD: 30, maxD: 260, maxP: rad(84) }; controls.minDistance = 1; controls.maxDistance = 900; controls.maxPolarAngle = Math.PI; }
 function applyToggles() {
   for (const o of open) { if (o.furniture) o.furniture.visible = state.furniture; if (o.lines) o.lines.visible = state.view === 'unit' && state.dims; }
-  document.getElementById('labels').className = state.view === 'unit' ? `${state.dims ? 'dims' : ''} ${state.names ? '' : 'nonames'}` : '';
+  document.getElementById('labels').className = state.view === 'unit' ? (state.dims ? 'dims' : '') : '';
 }
 
 const app = {
@@ -125,7 +134,7 @@ const app = {
   openUnit: (u) => go('unit', { block: u.block, floor: u.floor, unit: u }),
   toggle(k) { state[k] = !state[k]; applyToggles(); if (k === 'statuses') refreshMarks(); ui.render(); },
   setFilter(p) { Object.assign(state.filter, p); if (state.view === 'floor' || state.view === 'unit') go(state.block ? 'block' : 'site', { block: state.block }); refreshMarks(); ui.render(); },
-  setEnv(t, w) { env.set(t, w); ui.render(); },
+  setEnv(t, w) { env.set(t, w); dimMat.color.set(env.time === 'night' ? '#ffc917' : '#1b2023'); ui.render(); },
 };
 const ui = mountUI(app);
 
@@ -145,11 +154,32 @@ addEventListener('resize', resize);
 
 // --- kadr
 const m3 = new T.Vector3();
-function drawLabels() {
-  const w = innerWidth, h = innerHeight;
+const project = (v, o) => { m3.copy(v); o.localToWorld(m3); m3.project(camera); return { x: ((m3.x + 1) / 2) * innerWidth, y: ((1 - m3.y) / 2) * innerHeight }; };
+/** Nomlar xonaning ustida emas, planirovkadan tashqarida turadi va chiziq bilan xonaga ulanadi. */
+function drawLabels(dt) {
+  const off = (fly && fly.t / fly.dur < 0.8) || (holder && !holder.visible), leads = [];
   for (const l of labels) {
-    m3.copy(l.pos); l.parent.localToWorld(m3); m3.project(camera); const off = fly && fly.t / fly.dur < 0.75;
-    l.el.style.opacity = off || m3.z > 1 ? 0 : 1; l.el.style.transform = `translate(-50%,-50%) translate(${((m3.x + 1) / 2) * w}px,${((1 - m3.y) / 2) * h}px)`;
+    l.p = project(l.pos, l.parent);
+    if (l.lead) { leads.push(l); continue; }
+    l.el.style.opacity = off ? 0 : 1; l.el.style.transform = `translate(-50%,-50%) translate(${l.p.x}px,${l.p.y}px)`;
+  }
+  if (!leads.length) return;
+  let x0 = 1e9, x1 = -1e9;
+  for (const it of open) if (it.unit) for (const x of [-0.2, it.unit.plan.w + 0.2]) for (const z of [-0.2, it.unit.plan.d + 0.2]) for (const y of [0, 2.4]) { const q = project(new T.Vector3(x, y, z), it.group); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); }
+  const mid = (x0 + x1) / 2, hide = off || (state.view === 'unit' && (!state.names || state.dims));
+  for (const l of leads) { l.w ??= l.el.offsetWidth; l.h ??= l.el.offsetHeight; if (l.side === undefined || Math.abs(l.p.x - mid) > 26) l.side = l.p.x < mid ? -1 : 1; }
+  for (const side of [-1, 1]) {
+    const col = leads.filter((l) => l.side === side).sort((a, b) => a.p.y - b.p.y); let y = 40;
+    for (const l of col) { l.ty = Math.max(y, l.p.y); y = l.ty + l.h + 12; }
+    let max = innerHeight - STRIP - 40; for (const l of [...col].reverse()) { l.ty = Math.min(l.ty, max); max = l.ty - l.h - 12; }
+    for (const l of col) {
+      const tx = side < 0 ? Math.max(76 + l.w, x0 - 34) : Math.min(innerWidth - 14 - l.w, x1 + 34), k = l.x === undefined || off ? 1 : Math.min(1, dt * 5);
+      l.x = l.x === undefined ? tx : l.x + (tx - l.x) * k; l.y = l.y === undefined ? l.ty : l.y + (l.ty - l.y) * k;
+      l.el.style.opacity = hide ? 0 : 1; l.el.style.transform = `translate(${l.x - (side < 0 ? l.w : 0)}px,${l.y - l.h / 2}px)`;
+      const d = `M${l.x} ${l.y}h${side < 0 ? 16 : -16}L${l.p.x} ${l.p.y}`; l.lead[0].setAttribute('d', d); l.lead[1].setAttribute('d', d);
+      l.lead[2].setAttribute('cx', l.p.x); l.lead[2].setAttribute('cy', l.p.y); l.lead[2].setAttribute('r', 4.5);
+      l.lead.forEach((e) => { e.style.opacity = hide ? 0 : 1; });
+    }
   }
 }
 const timer = new T.Timer(); timer.connect(document);
@@ -167,7 +197,7 @@ function step(dt) {
   updateCut(dt);
   life.outdoor = env.outdoor; life.setNight(env.night); site.lights.forEach((l) => { l.intensity = 60 * env.night; });
   life.update(dt); env.update(dt, camera, state.view === 'site' || state.view === 'block');
-  camera.updateMatrixWorld(); drawLabels(); renderer.render(scene, camera);
+  camera.updateMatrixWorld(); drawLabels(dt); renderer.render(scene, camera);
 }
 resize(); camera.position.set(-90, 120, 170); controls.target.set(0, 4, 0); go('site');
 let manual = false;

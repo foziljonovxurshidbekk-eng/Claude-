@@ -1,51 +1,58 @@
-:root { --ink:#17211f; --mut:#5a6764; --pan:#fbfcfb; --line:#dde3e0; --acc:#0b6b57; --free:#1f9d6b; --hold:#e0a21b; --sold:#8b929c; font-family:'Onest Variable',system-ui,sans-serif; color:var(--ink); font-size:16px }
-* { box-sizing:border-box; margin:0 }
+/* Ranglar: qurilish maydonidan. Sariq — belgi va tanlov, qolgani betaraf. --mark ni brend rangiga almashtirish mumkin. */
+:root { --mark:#ffc917; --ink:#1b2023; --mut:#5b6469; --face:#fff; --sink:#eceff0; --edge:#d3d9db; --free:#14845e; --hold:#3f74c4; --sold:#6d767b; --strip:76px;
+  font-family:'Sofia Sans Semi Condensed Variable','Arial Narrow',sans-serif; font-size:18px; line-height:1.2; color:var(--ink); accent-color:var(--mark) }
+.dark { --ink:#f3f5f5; --mut:#aeb8bc; --face:#1f2629; --sink:#2d363a; --edge:#435056; --free:#5fd0a4; --hold:#8db6f2; --sold:#a9b3b8 }
+* { box-sizing:border-box; margin:0 } ::selection { background:var(--mark); color:#1b2023 }
 html,body { height:100%; overflow:hidden; background:#cfe2ee; -webkit-user-select:none; user-select:none }
-#scene { position:fixed; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; outline:0 }
-#scene:active { cursor:grabbing }
-button { font:inherit; color:inherit; background:none; border:0; border-radius:8px; min-height:44px; padding:0 14px; cursor:pointer; touch-action:manipulation }
-button:hover { background:#e9efec } button:focus-visible { outline:3px solid var(--acc); outline-offset:2px }
-button[aria-pressed=true] { background:var(--ink); color:#fff }
-h2 { font-size:15px; font-weight:650; display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px } h2 span { font-weight:450; font-size:13px; color:var(--mut) }
+body { color:var(--ink) }
+#scene { position:fixed; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; outline:0 } #scene:active { cursor:grabbing }
+button { font:inherit; color:inherit; background:none; border:0; border-radius:0; padding:0; cursor:pointer; touch-action:manipulation }
+:focus-visible { outline:3px solid var(--mark); outline-offset:-3px }
+h1 { font-size:27px; font-weight:750; line-height:1.05; letter-spacing:-.005em } h2 { font-size:23px; font-weight:750 }
 
-/* Boshqaruv: yuqorida bitta qator, pastda bitta qator, panel faqat so'ralganda */
-#top,#dock,#panel { position:fixed; color:#fff; transition:opacity .45s }
-#top { top:14px; left:14px; right:14px; display:flex; align-items:center; gap:8px; pointer-events:none; font-size:15px }
-#top nav,#top p,#dock,#panel { background:#131a19c7; -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); border-radius:11px }
-#top nav { display:flex; pointer-events:auto } #top nav button { min-height:40px; padding:0 13px } #top nav button:last-child { font-weight:650 }
-#top p { display:flex; align-items:center; gap:14px; min-height:40px; padding:0 8px 0 14px; white-space:nowrap; font-variant-numeric:tabular-nums } #top p b { font-weight:650 }
-#top small { margin-left:auto; font-size:13px; text-shadow:0 1px 3px #000a }
-.st { font-size:13.5px; font-weight:600; padding:3px 10px; border-radius:6px; background:#167c54 } .st.hold { background:#f0bc48; color:#33260a } .st.sold { background:#d9dddf; color:#3f474c }
-#dock { bottom:14px; left:50%; transform:translateX(-50%); display:flex; padding:4px; max-width:calc(100vw - 28px); overflow-x:auto; scrollbar-width:none }
-#dock>div { display:flex; align-items:center; gap:2px } #dock>div+div { margin-left:7px; padding-left:7px; border-left:1px solid #ffffff2e }
-#dock button { white-space:nowrap; font-size:15px; min-width:44px } #dock span { font-size:14px; color:#c5cecb; padding:0 6px 0 8px }
-#top button:hover,#dock button:hover,#panel button:hover { background:#ffffff24 }
-#dock button[aria-pressed=true],#panel .seg button[aria-pressed=true],#panel .blocks button[aria-pressed=true] { background:#fff; color:var(--ink) }
-#top button:focus-visible,#dock button:focus-visible,#panel button:focus-visible { outline-color:#fff }
-#panel { bottom:76px; left:14px; width:316px; padding:12px; display:grid; gap:10px; max-height:calc(100dvh - 150px); overflow:auto; scrollbar-width:thin } #panel[hidden] { display:none }
-#panel.env,#panel.info { left:auto; right:14px } #panel.info p { font-size:14px; color:#c5cecb }
-.quiet #top,.quiet #dock,.quiet #labels:not(.dims) { opacity:0; pointer-events:none } .quiet #top nav { pointer-events:none } .quiet #scene { cursor:none }
+/* Pastki qator */
+#strip { position:fixed; inset:auto 0 0; height:var(--strip); opacity:.999; /* yaxlit qoplama ostidagi canvas noto'g'ri kesilmasligi uchun */ display:flex; align-items:stretch; background:var(--face); transition:transform .5s cubic-bezier(.2,.8,.2,1); white-space:nowrap; font-variant-numeric:tabular-nums }
+#strip p { font-size:16px; color:var(--mut); margin-top:3px }
+#strip svg:not(.plan),#lift svg { width:26px; height:26px; display:block; margin:auto; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:square }
+.back { width:60px; flex:none; background:var(--ink); color:var(--face) } .back:hover { background:var(--mut) }
+.plan { height:var(--strip); width:112px; padding:5px 4px; flex:none } .plan g { cursor:pointer; outline-offset:0 } .plan .hit { fill:transparent }
+.plan rect { fill:var(--edge) } .plan text { font-size:15px; font-weight:700; text-anchor:middle; fill:var(--ink) } .plan g:hover rect:not(.hit) { fill:var(--mut) } .plan g:hover text { fill:var(--face) }
+.plan g[aria-pressed=true] rect:not(.hit) { fill:var(--mark) } .plan g[aria-pressed=true] text { fill:#1b2023 }
+.who { display:flex; align-items:center; padding:0 18px 0 14px } .who>button { width:44px; height:100% } .who>button:hover { background:var(--sink) } .who>div { min-width:172px; padding:0 8px }
+.num { padding:0 22px 0 0; display:flex; flex-direction:column; justify-content:center } .num b { font-size:23px; font-weight:650; line-height:1.15 }
+#strip p.free,#strip p.hold,#strip p.sold { font-weight:700 } #strip p.free { color:var(--free) } #strip p.hold { color:var(--hold) }
+.tools { margin-left:auto; display:flex } .tools button { position:relative; padding:0 13px; min-width:48px; color:var(--mut); font-weight:550 } .tools button:hover { background:var(--sink); color:var(--ink) }
+.tools button[aria-pressed=true] { color:var(--ink); font-weight:700 } .tools button[aria-pressed]::before { content:''; position:absolute; inset:0 13px auto; height:6px; background:var(--mark); transform:scaleX(0); transform-origin:left; transition:transform .25s cubic-bezier(.2,.8,.2,1) } .tools button[aria-pressed=true]::before { transform:none }
 
-.blocks { display:grid; grid-template-columns:repeat(6,1fr); gap:4px } .blocks button { padding:0; font-weight:650 }
-.chess { display:grid; gap:4px } .row { display:grid; grid-template-columns:30px repeat(5,1fr); gap:4px } #panel .fl { padding:0; min-height:0; font-weight:650; color:#c5cecb }
-.cell { min-height:44px; padding:0; line-height:1.1; border-radius:7px } .cell b { display:block; font-size:15px } .cell i { font-style:normal; font-size:12px }
-#panel .cell.free { background:#167c54; color:#fff } #panel .cell.hold { background:#f0bc48; color:#33260a } #panel .cell.sold { background:#59625f; color:#e3e8e6 }
-#panel .cell:hover { filter:brightness(1.12) } .cell.off { opacity:.25 } .cell[aria-pressed=true] { box-shadow:0 0 0 2px #fff }
-.legend { display:flex; gap:12px; font-size:13px; color:#c5cecb } .legend em { font-style:normal; margin-left:auto } .legend span::before { content:''; display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:5px; background:#7f8986 } .legend .free::before { background:var(--free) } .legend .hold::before { background:var(--hold) }
-.seg { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:3px } .seg button { padding:0 4px; font-size:14px; background:#ffffff14; white-space:nowrap }
-h1 { font-size:27px; font-weight:700; letter-spacing:-.015em }
-table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums } td { padding:7px 0; border-bottom:1px solid #ffffff24 } td+td { text-align:right; white-space:nowrap; padding-left:8px } td:nth-child(2) { color:#c5cecb }
+/* Lift tugmalari */
+#lift { position:fixed; left:0; top:calc(50% - var(--strip)/2); translate:0 -50%; background:var(--face); display:grid; grid-auto-rows:54px; width:54px; transition:transform .5s cubic-bezier(.2,.8,.2,1) } #lift[hidden] { display:none }
+#lift button { position:relative; font-size:24px; font-weight:700; color:var(--mut) } #lift button:hover { color:var(--ink) } #lift button[aria-pressed=true] { color:#1b2023 }
+#lift i { position:absolute; inset:0 0 auto; height:54px; background:var(--mark); transform:translateY(calc(var(--at)*54px)); transition:transform 1.4s cubic-bezier(.5,0,.2,1),opacity .3s; opacity:0 } #lift.on i { opacity:1 }
 
-#labels { position:fixed; inset:0; pointer-events:none; overflow:hidden; transition:opacity .45s }
-.lb { position:absolute; left:0; top:0; white-space:nowrap; opacity:0; transition:opacity .25s; text-align:center }
-.lb-room { font-size:14px; font-weight:650; line-height:1.2; color:#fff; text-shadow:0 0 3px #000d,0 0 9px #000c,0 1px 2px #000 } .lb span { display:block; font-weight:500; font-size:13px }
-.lb-unit { font-weight:650; font-size:14px; line-height:1.25; color:#fff; background:#131a19c7; padding:4px 10px; border-radius:7px; border-bottom:3px solid var(--c) }
-.lb-dim { display:none; font-size:12.5px; font-weight:650; background:var(--acc); color:#fff; padding:0 5px; border-radius:4px; font-variant-numeric:tabular-nums } .dims .lb-dim { display:block } .dims .lb-room,.nonames .lb-room { display:none }
+/* So'ralganda ochiladigan oyna */
+#panel { position:fixed; right:0; bottom:var(--strip); background:var(--face); padding:18px; width:424px; max-height:calc(100dvh - var(--strip)); overflow:auto; scrollbar-width:thin; scrollbar-color:var(--edge) transparent } #panel[hidden] { display:none } #panel.env { width:384px }
+#panel header { display:flex; align-items:center; gap:14px; margin-bottom:14px } #panel header p { display:flex; gap:14px; font-size:16px; margin-top:4px } #panel header .free { color:var(--free) } #panel header .hold { color:var(--hold) } #panel header .sold { color:var(--sold); text-decoration:line-through } #panel header p span { font-weight:650 }
+.chess { display:grid; gap:3px } .row { display:grid; grid-template-columns:22px repeat(5,1fr); gap:3px; align-items:center; font-variant-numeric:tabular-nums } .row>span { font-weight:700; color:var(--mut) }
+.cell { height:50px; font-size:15px; line-height:1.15; color:#fff } .cell b { display:block; font-size:16px; font-weight:700 } .cell.free { background:#14845e } .cell.hold { background:#3f74c4 }
+.cell.sold { color:var(--sold); background:repeating-linear-gradient(135deg,var(--sink) 0 5px,transparent 5px 9px) var(--face) } .cell:hover { box-shadow:inset 0 0 0 2px var(--ink) } .cell.off { opacity:.2 } .cell[aria-pressed=true] { background:var(--mark); color:#1b2023 }
+.pick { display:flex; margin-top:12px; background:var(--sink) } .pick button { flex:1; height:46px; padding:0 6px; white-space:nowrap; font-weight:550 } .pick button:hover { background:var(--edge) } .pick button[aria-pressed=true] { background:var(--mark); color:#1b2023; font-weight:700 } .pick+.pick { margin-top:3px }
+.found { margin-top:10px; font-size:16px; color:var(--mut) }
+.skies { display:grid; grid-template-columns:repeat(4,1fr); gap:6px } .skies button { text-align:left; font-weight:550 } .skies i { display:block; height:74px; margin-bottom:6px; box-shadow:inset 0 0 0 0 var(--mark); transition:box-shadow .2s } .skies button:hover i { box-shadow:inset 0 0 0 2px var(--mark) } .skies button[aria-pressed=true] { font-weight:750 } .skies button[aria-pressed=true] i { box-shadow:inset 0 0 0 5px var(--mark) }
 
-dialog { margin:auto; border:0; border-radius:14px; padding:24px; width:min(1240px,94vw); max-height:94dvh; background:#fff; color:var(--ink) } dialog::backdrop { background:#0d1614b8 }
-dialog header { display:flex; justify-content:space-between; gap:20px; margin-bottom:8px } dialog h1 { margin:0 } dialog p { color:var(--mut) } dialog header button { border:1px solid var(--line); margin-left:6px }
-dialog svg { display:block; width:100%; max-height:74dvh; font-family:inherit } svg .w { fill:#17211f } svg .g { fill:#fff; stroke:#17211f; stroke-width:.025 } svg .d,svg .b { fill:none; stroke:#5a6764; stroke-width:.025 } svg .m { stroke:#0b6b57; stroke-width:.018 } svg text { text-anchor:middle; fill:#17211f } svg .t { font-weight:650 } svg .s { font-size:.22px; fill:#5a6764 } svg .n { font-size:.19px; fill:#0b6b57 }
+/* Yozuvlar: planirovkadan tashqarida, chiziq bilan ulangan */
+#leads,#labels { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; overflow:hidden } #leads * { transition:opacity .3s; fill:none } #leads .under { stroke:#1b2023a8; stroke-width:3.5 } #leads .over { stroke:#fff; stroke-width:1.5 } #leads .dot { fill:var(--mark); stroke:#1b2023; stroke-width:1.5 }
+.lb { position:absolute; left:0; top:0; white-space:nowrap; opacity:0; transition:opacity .3s } .lb span { display:block; font-weight:450; font-size:16px; font-variant-numeric:tabular-nums }
+.lb-room,.lb-unit { background:var(--face); padding:5px 11px 6px; font-weight:700; font-size:18px; line-height:1.15 } .lb-unit span::before { content:''; display:inline-block; width:10px; height:10px; margin-right:6px; background:var(--c) }
+.lb-dim { display:none; font-size:15px; font-weight:650; background:#1b2023; color:#fff; padding:0 5px; font-variant-numeric:tabular-nums } .dims .lb-dim { display:block }
 
-@media (max-width:900px) { #dock { left:14px; right:14px; transform:none } #top { flex-wrap:wrap } #top small { display:none } #top p span:not(.st) { display:none } #panel { width:auto; right:14px } }
+.quiet #strip { transform:translateY(100%) } .quiet #lift { transform:translateX(-100%) } .quiet #scene { cursor:none }
+
+dialog { margin:auto; border:0; padding:26px 30px; width:min(1280px,95vw); max-height:95dvh; background:#fff; color:#1b2023; --ink:#1b2023; --mut:#5b6469; --edge:#d3d9db } dialog::backdrop { background:#1b2023cc }
+dialog header { display:flex; justify-content:space-between; gap:20px } dialog p { color:var(--mut); margin-top:4px } dialog header button { height:46px; padding:0 18px; font-weight:650; background:#eceff0; margin-left:4px } dialog header button:hover { background:var(--edge) } dialog header button:last-child { background:var(--mark) }
+dialog svg { display:block; width:100%; max-height:76dvh; font-family:inherit } dialog svg .w { fill:#1b2023 } dialog svg .g { fill:#fff; stroke:#1b2023; stroke-width:.025 } dialog svg .d,dialog svg .b { fill:none; stroke:#5b6469; stroke-width:.025 } dialog svg .m { stroke:#5b6469; stroke-width:.018 } dialog svg text { text-anchor:middle; fill:#1b2023 } dialog svg .t { font-weight:700 } dialog svg .s { font-size:.25px } dialog svg .n { font-size:.22px; fill:#3d464a }
+
+@media (max-width:1560px) { .per { display:none } .plan { width:94px } .who { padding:0 8px 0 2px } .who>button { width:36px } .who>div { min-width:136px } .num { padding-right:14px } .num b { font-size:21px } .tools button { padding:0 7px; font-size:17px } .tools button[aria-pressed]::before { inset-inline:7px } }
+@media (max-width:1180px) { #strip { overflow-x:auto; scrollbar-width:none } .tools { margin-left:0 } }
+@media (max-width:600px) { #panel,#panel.env { width:100% } .plan { width:96px } }
 @media (prefers-reduced-motion:reduce) { * { transition:none!important } }
 @media print { body>*:not(dialog) { display:none!important } html,body { overflow:visible } dialog { width:100%; max-height:none } dialog header button { display:none } }
