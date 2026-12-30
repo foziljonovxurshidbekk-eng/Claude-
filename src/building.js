@@ -22,7 +22,8 @@ function floorMesh(f) {
       const bay = !shop && o.t === 'win' && (o.r[1] < 0.1 || o.r[1] > 16);
       if (outer(o.r)) addOpening(b, q.opens[i], H, { wall: shop ? M.stone : stairZone(o.r) || logZone(o.r) ? M.clay : M.plaster, under: shop ? M.stone : bay || o.t === 'stair' ? M.panel : logZone(o.r) ? M.clay : M.plaster, lit });
     });
-    q.balconies.forEach((bl, i) => addBalcony(b, bl, bl.loggia ? 0 : (f + i) % 2 ? 1 : -1));
+    // taroqlar qavat oralatib (2 va 4), doim chiqiq devor tomonda
+    src.balconies.forEach((bl, i) => addBalcony(b, q.balconies[i], bl.loggia || f % 2 ? 0 : (bl.r[0] < 9 ? 1 : -1) * (k ? -1 : 1)));
     // plitalar
     for (const r of [[0.05, 1.25, 24.75, 13.9], ...(shop ? [] : [...BAYS.map(([x, z, w, d]) => [x + 0.05, z ? z : 0.05, w - 0.1, d - 0.05])])]) put(b, M.roof, flip(r, k), H - 0.2, H);
     if (!shop) { if (f === 2) for (const r of BAYS) put(b, M.panel, flip(r, k), -0.12, 0.02); put(b, M.clay, flip([9.8, 16.2, 5.2, 0.2], k), H - 0.45, H); }

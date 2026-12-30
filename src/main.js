@@ -21,7 +21,7 @@ Object.assign(controls, { enableDamping: true, dampingFactor: 0.06, enablePan: f
 
 const units = await loadUnits();
 const { blocks, pickers } = buildBlocks(scene, units);
-const site = await buildSite(scene), life = buildLife(scene, site), env = buildEnv(scene, renderer);
+const site = await buildSite(scene), life = await buildLife(scene, site), env = buildEnv(scene, renderer);
 
 // --- holat
 const state = { view: 'site', block: null, floor: null, unit: null, furniture: true, names: true, dims: false, rotate: true, filter: { rooms: null, free: false }, statuses: false };
@@ -70,7 +70,7 @@ function addLabel(l, parent) {
 
 // --- qirqim: bino joyida turadi, kesuvchi tekislik tepadan tanlangan qavatgacha silliq tushadi
 renderer.localClippingEnabled = true;
-const FULL = 26, TOP = 24.5, CUT_TIME = 1.7;
+const FULL = 23, TOP = 21.4, CUT_TIME = 1.7;
 for (const b of blocks.values()) {
   b.cut = { y: FULL, from: FULL, to: FULL, t: 1, plane: new T.Plane(new T.Vector3(0, -1, 0), FULL), mats: new Map(), on: false };
   b.floors.forEach((f) => f.traverse((m) => { if (m.isMesh) m.userData.mat = m.material; }));
@@ -105,7 +105,7 @@ let pending = null;
 function go(view, { block = null, floor = null, unit = null } = {}) {
   const same = state.view === 'unit' && view === 'unit' && state.block === block && state.floor === floor;
   Object.assign(state, { view, block, floor, unit }); idle = 0; hover.visible = false;
-  clearOpen(); holder = null; setCut(block, view === 'floor' || view === 'unit' ? floor : null);
+  clearOpen(); holder = null; life.inside(null); setCut(block, view === 'floor' || view === 'unit' ? floor : null);
   const b = blocks.get(block), y = floor ? floorY(floor) : 0;
   if (view === 'floor' || view === 'unit') {
     const show = units.filter((u) => u.block === block && u.floor === floor && (view === 'floor' || u === unit));
@@ -117,6 +117,7 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
     const world = (l, o) => { const a = o.localToWorld(new T.Vector3(l.r[0], 0, l.r[1])), c = o.localToWorld(new T.Vector3(l.r[2], 0, l.r[3])); return { p: o.localToWorld(new T.Vector3(l.x, 2.25, l.z)), r: [Math.min(a.x, c.x), Math.min(a.z, c.z), Math.max(a.x, c.x), Math.max(a.z, c.z)] }; };
     setRoomLamps([...open.flatMap((it) => (it.lamps ?? []).map((l) => world(l, it.group))), ...(view === 'floor' ? CORE_LAMPS.map((l) => world(l, holder)) : [])]);
   }
+  if (view === 'unit') life.inside(open[0], unit);
   ui.render(); refreshMarks();
   applyToggles();
   const base = b?.flip ? Math.PI : 0, d = same ? 1.6 : 2.6;
@@ -208,7 +209,7 @@ function step(dt) {
   }
   updateCut(dt);
   const dk = dockW(); if (Math.abs(dk - dockNow) > 0.3) { dockNow += (dk - dockNow) * Math.min(1, dt * 5); shift(); }
-  life.outdoor = env.outdoor; life.setNight(env.night); site.update(dt, camera, env.night, env.horizon);
+  life.outdoor = env.outdoor; life.camera = camera; life.shown = !!holder?.visible; life.setNight(env.night); site.update(dt, camera, env.night, env.horizon);
   life.update(dt); env.update(dt, camera, state.view === 'site' || state.view === 'block');
   camera.updateMatrixWorld(); drawLabels(dt); if (tick++ % 3 === 0 || fly) renderer.shadowMap.needsUpdate = true; // harakatsiz paytda soya har 3-kadrda yangilanadi
   renderer.render(scene, camera);
@@ -217,4 +218,4 @@ resize(); camera.position.set(330, 150, 260); controls.target.set(70, 0, 12); go
 let manual = false;
 renderer.setAnimationLoop((t) => { timer.update(t); if (manual) return; const dt = timer.getDelta(); step(Math.min(0.05, dt));
   slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 1); if (slow > 90 && res > 1 && devicePixelRatio > 1) { res = res > 1.5 ? 1.5 : 1; slow = 0; resize(); } }); // sekin videokartada aniqlik o'zi pasayadi
-if (import.meta.env.DEV) window.__app = { app, renderer, camera, step(sec) { manual = true; const n = Math.ceil(sec / 0.05), r = renderer.render; renderer.render = () => {}; for (let i = 0; i < n - 1; i++) step(0.05); renderer.render = r; tick = 0; step(0.05); idle = 0; } };
+if (import.meta.env.DEV) window.__app = { get life() { return life; }, app, renderer, camera, step(sec) { manual = true; const n = Math.ceil(sec / 0.05), r = renderer.render; renderer.render = () => {}; for (let i = 0; i < n - 1; i++) step(0.05); renderer.render = r; tick = 0; step(0.05); idle = 0; } };

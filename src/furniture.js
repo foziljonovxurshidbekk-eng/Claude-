@@ -41,13 +41,14 @@ const make = {
 
 /** Xonadon mebeli: bir materialdagi hamma detallar bitta shaklga yig'iladi (tez chizilishi uchun). */
 export function furnish(plan) {
-  const g = new T.Group(), by = new Map(), o = new T.Object3D(), c = new T.Object3D(); o.add(c);
+  const g = new T.Group(), boxes = (g.userData.boxes = []), b3 = new T.Box3(), by = new Map(), o = new T.Object3D(), c = new T.Object3D(); o.add(c);
   for (const [t, x, z, a, l] of plan.furniture) {
     o.position.set(x, 0.02, z); o.rotation.y = T.MathUtils.degToRad(a);
-    make[t]((mat, geo, px, py, pz, ry = 0, rx = 0) => {
+    const area = new T.Box3(); make[t]((mat, geo, px, py, pz, ry = 0, rx = 0) => {
       c.position.set(px, py, pz); c.rotation.set(rx, ry, 0, 'YXZ'); o.updateMatrixWorld(true);
-      const k = geo.index ? geo.toNonIndexed() : geo.clone(); k.clearGroups(); k.applyMatrix4(c.matrixWorld); if (!by.has(mat)) by.set(mat, []); by.get(mat).push(k);
+      const k = geo.index ? geo.toNonIndexed() : geo.clone(); k.clearGroups(); k.applyMatrix4(c.matrixWorld); k.computeBoundingBox(); area.union(b3.copy(k.boundingBox)); if (!by.has(mat)) by.set(mat, []); by.get(mat).push(k);
     }, l);
+    if (t !== 'rug') boxes.push([area.min.x, area.min.z, area.max.x - area.min.x, area.max.z - area.min.z]); else boxes.push([x - 0.38, z - 0.38, 0.76, 0.76]);
   }
   for (const [mat, list] of by) { const m = new T.Mesh(mergeGeometries(list), mat); m.castShadow = m.receiveShadow = true; g.add(m); list.forEach((k) => k.dispose()); }
   return g;

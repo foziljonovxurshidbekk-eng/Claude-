@@ -24,6 +24,8 @@ export function interior(unit) {
   plan.walls.forEach((r) => wallBox(b, r)); plan.cols.forEach(([x, z, w, d]) => wallBox(b, [x - 0.002, z - 0.002, w + 0.004, d + 0.004]));
   for (const o of plan.opens) { addOpening(b, o, CUT, { wall: M.wall, cap: M.cap, inside: true }); b.box(o.t === 'entry' ? M.hall : M.wood, o.r[2], 0.02, o.r[3], o.r[0] + o.r[2] / 2, 0.004, o.r[1] + o.r[3] / 2); }
   if (plan.balcony) addBalcony(b, plan.balcony);
+  // yurish xaritasi uchun: ochiq eshik tabaqalari
+  g.userData.leaves = plan.opens.filter((o) => o.s && o.t !== 'gap').flatMap((o) => { const [x, z, w, d] = o.r, h = w > d, L = h ? w : d, t = h ? d : w; return (o.two ? [[0, L / 2], [1, L / 2]] : [[o.h ?? 0, L]]).map(([e, l]) => { const u = e ? L - 0.05 : 0, a = o.s > 0 ? t : -l; return h ? [x + u, z + a, 0.05, l] : [x + a, z + u, l, 0.05]; }); });
   g.add(b.build());
   const furniture = furnish(plan); g.add(furniture); g.position.set(plan.x, 0, plan.z);
 

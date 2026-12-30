@@ -1,6 +1,5 @@
 // HUDUD: Blender maketidan (tools/export_maket.py) — yo'l, kanal, maydonchalar, avtoturargoh, daraxtlar, mashinalar
 import * as T from 'three';
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { M, canvasTex } from './kit.js';
 
 const SHIFT = 175; // maketda 1-uy x = 0 da, saytda loyiha markazi 0 da
@@ -41,24 +40,9 @@ function poplarGeo() {
   g.computeVertexNormals(); return g;
 }
 
-// Mashina: hamma detali rang bilan bitta shaklga yig'iladi, ichki salon olinmaydi (oyna ortida ko'rinmaydi)
-const HIDE = /salon|leather|gauges|inside|seat|carpet|button|lcd|belt|mirror|bottom|suspensi|chassis|podveska_salon\.001/i, GLASS = /glass|kaca/i;
-const FIX = { primary: '#e9eaea', Kuzov1: '#7d1f1c', Body: '#2b3036', mat_body: '#15171b', 'mat_body.001': '#9a9fa5', Podveska_Salon: '#26282a', Wheel: '#26282b' };
-const carPaint = S('#fff', { vertexColors: true, side: T.DoubleSide, roughness: 0.32, metalness: 0.25 }), carGlass = S('#12181c', { roughness: 0.06, metalness: 0.6 });
-function car(parts, body) {
-  const acc = { paint: [[], [], []], glass: [[], [], []] }, c = new T.Color();
-  for (const [k, v] of Object.entries(parts)) {
-    if (HIDE.test(k)) continue; const g = toCreasedNormals(geo(v), 0.75), t = acc[GLASS.test(k) && !/light/.test(k) ? 'glass' : 'paint']; c.set(k.startsWith('mat_body') && body ? body : FIX[k] ?? 0); if (!FIX[k]) c.setRGB(...v.c.map((x) => Math.min(x, 0.8)));
-    t[0].push(g.attributes.position.array); t[1].push(g.attributes.normal.array); const col = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < col.length; i += 3) c.toArray(col, i); t[2].push(col);
-  }
-  const join = (l) => { const a = new Float32Array(l.reduce((s, q) => s + q.length, 0)); let o = 0; for (const q of l) { a.set(q, o); o += q.length; } return a; };
-  const make = ([p, n, q]) => new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(join(p), 3)).setAttribute('normal', new T.BufferAttribute(join(n), 3)).setAttribute('color', new T.BufferAttribute(join(q), 3));
-  return [[make(acc.paint), carPaint], [make(acc.glass), carGlass]].filter(([g]) => g.attributes.position.count);
-}
-
 export async function buildSite(scene) {
   const files = import.meta.glob('./maket/*.json', { import: 'default' }), load = (n) => files[`./maket/${n}.json`]();
-  const names = ['site', 'Daraxt0', 'Daraxt1', 'Daraxt2', 'Daraxt3', 'Terak', 'Buta', 'Chiroq', 'Oriq', 'Mashina1', 'Mashina2', 'Mashina3', 'Mashina4'];
+  const names = ['site', 'Daraxt0', 'Daraxt1', 'Daraxt2', 'Daraxt3', 'Terak', 'Buta', 'Chiroq', 'Oriq'];
   const D = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await load(n)]))), root = new T.Group(); root.position.x = SHIFT; scene.add(root);
   for (const [k, v] of Object.entries(D.site.site)) {
     const mat = NAMES[k] ?? NAMES[k.replace(/\.\d+$/, '')]; if (!mat) { console.warn('material', k); continue; }
@@ -79,7 +63,7 @@ export async function buildSite(scene) {
   const inst = D.site.inst, parts = (d, far) => Object.entries(d).map(([k, v]) => [k.startsWith('barg') ? leaves(geo(v), far) : flat(geo(v)), NAMES[k]]);
   for (const n of [0, 1, 2, 3]) place(inst[`Daraxt${n}`], parts(D[`Daraxt${n}`]), { far: parts(D[`Daraxt${n}`], true) });
   place(inst.Terak, [[flat(geo(D.Terak.tana)), trunk], [poplarGeo(), poplar]], { shadow: false }); place(inst.Buta, parts(D.Buta), { shadow: false }); place(inst.Chiroq, parts(D.Chiroq)); place(inst.Oriq, parts(D.Oriq));
-  const cars = [3, 1, 2, 3, 4].map((n, i) => car(D[`Mashina${n}`], i ? null : '#eceded')); // 0: oq rangli sedan cars.forEach((c, n) => place(inst[`Mashina${n}`].filter((q) => q[0] || q[2]), c));
+const parked = [0, 1, 2, 3, 4].flatMap((n) => inst[`Mashina${n}`].filter((q) => q[0] || q[2]).map(([x, y, z, a]) => ({ m: n, x: x + SHIFT, y, z, a })));
 
   // Chiroq ostidagi yorug'lik dog'i (tunda)
   const glow = canvasTex(128, (g, s) => { const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); r.addColorStop(0, '#fff'); r.addColorStop(0.4, '#777'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, s, s); }, 1);
@@ -87,7 +71,7 @@ export async function buildSite(scene) {
   const pools = new T.InstancedMesh(new T.PlaneGeometry(13, 13).rotateX(-Math.PI / 2), pool, inst.Chiroq.length); inst.Chiroq.forEach(([x, , z, a], i) => { o.position.set(x + Math.cos(a) * 0.7, 0.24, z - Math.sin(a) * 0.7); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); pools.setMatrixAt(i, o.matrix); }); pools.frustumCulled = false; root.add(pools);
 
   return {
-    cars,
+    parked,
     update(dt, cam, night, hor) {
       wt.value += dt; pool.opacity = 0.42 * night; pools.visible = night > 0.02; hillMat.color.copy(hor).multiplyScalar(0.8);
       for (const l of lod) { const n = cam.position.distanceTo(l.c) < 135; l.near.forEach((m) => { m.visible = n; }); l.far.forEach((m) => { m.visible = !n; }); }
