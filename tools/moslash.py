@@ -1,5 +1,6 @@
 """Maket binosini AutoCAD chizmasidagi o'lchamga va 5 qavatga moslaydi. Shakl, bezak va tartib o'zgarmaydi: deraza, erker va balkonlar chizmadagi
 o'z o'rniga suriladi (uzunlik 52.3 -> 49.8 m, chuqurlik 12.8 -> 14 m), eng yuqoridagi turar joy qavati olinadi, xonadon shifti 3 m bo'ladi."""
+import re
 import numpy as np
 A, B = 15.93, 18.93                     # olinadigan qavat (maket balandligi)
 BASE, EXTRA, SLAB = 4.0, 0.3, (2.75, 3.0)  # har qavatda deraza ustidagi qism 30 sm uzayadi
@@ -15,6 +16,11 @@ def fy(y):
     return out
 def fz(z): return np.interp(z, KZ[:, 0], KZ[:, 1])
 ERKER = [(-20.3, -15.9), (-11.05, -6.9), (5.85, 10.25), (15.1, 19.25)]
+# Balkonlar yaxlit suriladi (panjara va taroqlar oralig'i maketdagidek qoladi): [maketdagi chap, o'ng, yangi markaz]
+BALKON = [(-23.35, -20.2, -20.4), (-7.0, -3.85, -4.62), (2.8, 5.93, 4.62), (19.1, 22.3, 20.4)]
+# Panorama oynalar: turar joy qavatlarida poldan shiftgacha. Rom qalinligi va bo'linishi o'zgarmaydi, faqat oraliqdagi shisha uzayadi
+OYNA = re.compile(r'^(yon_)?(oyna|rom_pvx|impost_yotiq|impost_tik|tabaqa|rezina)(\.|$)'); PANEL = re.compile(r'^(bay_panel|yon_panel)(\.|$)')
+def pan(rel, s, h, lo): return np.interp(rel, [s - .1, s + .16, 1.0, 1.32, h - .2, h + .1], [s - .1 + lo - s, s + .16 + lo - s, 1.0, 1.32, h - .2 + 2.96 - h, h + .1 + 2.96 - h])
 YAXLIT = ('belgi_', 'balkon', 'tutqich', 'panjara', 'yon_tutqich', 'yon_panjara', 'fin', 'soyabon', 'dokon_mahsulot', 'dokon_javon', 'dokon_tutqich')
 def comps(n, t):
     p = np.arange(n)
@@ -33,7 +39,15 @@ def adapt(name, v, t):
         if hi - lo < 3.6 and ins > 0 and ins >= .6 * (hi - lo) or (A <= lo and hi <= B): keep[q] = False; continue
         if name.startswith(YAXLIT):
             c = (x[q].min() + x[q].max()) / 2; w = x[q].max() - x[q].min()
-            if w < 2: X[q] = x[q] + fx(c) - c
+            home = next((m - (l + r) / 2 for l, r, m in BALKON if l < c < r and not name.startswith(('dokon', 'belgi'))), None)
+            if home is not None: X[q] = x[q] + home
+            elif w < 2: X[q] = x[q] + fx(c) - c
+        cxx = (x[q].min() + x[q].max()) / 2; yon = name.startswith('yon_')
+        if lo > 3.9 and (OYNA.match(name) and (yon or not 10 < abs(cxx) < 15.9) or PANEL.match(name)):
+            k = np.floor((lo + 1e-3 - BASE) / 3); r = y[q] - BASE - 3 * k; base = BASE + (3 + EXTRA) * k
+            if name.startswith('bay_panel'): Y[q] = base + np.where(r < 3, 2.965, 3 + EXTRA + .035)
+            elif name.startswith('yon_panel'): Y[q] = base + np.where(r < 1.5, .04, 2.96)
+            else: s, h, l = (.45, 2.75, .04) if yon else (.28, 2.7, .22) if any(p < cxx < o for p, o, _ in BALKON) else (.5, 2.7, .04); Y[q] = base + pan(r, s, h, l)
         a, b, cx = z[q].min(), z[q].max(), (x[q].min() + x[q].max()) / 2; side = 1 if a + b > 0 else -1; far = max(abs(a), abs(b))
         if far > 6.4 + 1e-3 and not (a < -6.4 and b > 6.4 and hi - lo > 3.6):
             bay = not name.startswith(('balkon', 'tutqich', 'panjara', 'yon_', 'fin', 'soyabon', 'kirish', 'zina', 'minora')) and far > 6.99 and any(l < cx < r for l, r in ERKER)
@@ -41,7 +55,7 @@ def adapt(name, v, t):
             Z[q] = np.where(m, z[q] + side * .6, Z[q])
             if bay: Z[q] = np.where(big, z[q] + side * 1.1, Z[q])
             elif min(abs(a), abs(b)) > 6: Z[q] = z[q] + side * .6
-    return np.stack([X, -Z, Y], 1).astype('f'), keep
+    return np.stack([X, -Z, Y], 1).astype('f'), keep, fy(y)
 def warp_images(folder, out):
     from PIL import Image
     top0, H1 = 21.5, float(fy(21.5)); hw0, hw1 = 26.3, float(fx(26.3))

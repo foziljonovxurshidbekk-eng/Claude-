@@ -74,8 +74,8 @@ export class Batch {
 export const dispose = (o) => { o.traverse((q) => { if (q.isMesh && !q.userData.shared) q.geometry.dispose(); }); o.removeFromParent(); };
 
 
-// Teshik balandliklari: [pastki, yuqori] (qavat polidan). Maketdagi derazalar: 0.5…2.7 m
-export const OPEN = { win: [0.5, 2.7], bdoor: [0.05, 2.7], stair: [0.9, 2.4], hwin: [1, 2.6], shop: [0.15, 3.05], shopdoor: [0.02, 3.05], door: [0, 2.1], entry: [0, 2.1], gap: [0, 2.4] };
+// Teshik balandliklari: [pastki, yuqori] (qavat polidan). Xonadon derazalari panorama: poldan shiftgacha
+export const OPEN = { win: [0.04, 2.96], bdoor: [0.04, 2.96], stair: [0.9, 2.4], hwin: [1, 2.6], shop: [0.15, 3.05], shopdoor: [0.02, 3.05], door: [0, 2.1], entry: [0, 2.1], gap: [0, 2.4] };
 const isGlass = (t) => !['door', 'entry', 'gap'].includes(t);
 
 /** Teshik atrofi: tag devor, peshtoq, rom va shisha yoki ochiq eshik. r — [x, z, w, d]. */
@@ -83,7 +83,7 @@ export function addOpening(b, o, H, { wall, under = wall, cap, inside = false })
   const [x, z, w, d] = o.r, horiz = w > d, L = horiz ? w : d, t = horiz ? d : w; let [y0, y1] = OPEN[o.t]; y1 = Math.min(y1, H);
   // a: teshik bo'ylab masofa, off: devor o'qidan chetlanish
   const put = (m, a, c, lo, hi, th, off = 0) => { if (c - a < 0.001 || hi - lo < 0.001) return; const u = (a + c) / 2, y = (lo + hi) / 2; if (horiz) b.box(m, c - a, hi - lo, th, x + u, y, z + d / 2 + off); else b.box(m, th, hi - lo, c - a, x + w / 2 + off, y, z + u); };
-  if (y0 > 0.1) put(under, 0, L, 0, y0, t); if (H - y1 > 0.01) put(under, 0, L, y1, H, t); if (cap) { if (H > y1 + 0.01) put(cap, 0, L, H, H + 0.03, t); }
+  if (y0 > 0.02) put(under, 0, L, 0, y0, t); if (H - y1 > 0.01) put(under, 0, L, y1, H, t); if (cap) { if (H > y1 + 0.01) put(cap, 0, L, H, H + 0.03, t); }
   if (!isGlass(o.t)) {
     if (o.t === 'gap') return;
     if (!inside) { put(M.iron, 0, L, y0, y1, 0.08); return; }

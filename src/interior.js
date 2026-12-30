@@ -20,7 +20,7 @@ export const outerBox = (plan) => { const a = [...plan.walls, ...plan.cols]; ret
 
 /** Devor pardozi: hammomda kafel, qolgan xonalarda plintus. Eshik o'rinlari ochiq qoladi. */
 function finish(b, plan) {
-  const solid = [...plan.walls, ...plan.cols].map((r) => [r, CUT]).concat(plan.opens.filter((o) => o.t === 'win').map((o) => [o.r, 0.5]));
+  const solid = [...plan.walls, ...plan.cols].map((r) => [r, CUT]);
   for (const q of plan.list) for (const [x, z, w, d] of q.parts) for (const [[a, c, e, f], H] of solid) {
     const bath = q.n === 'Hammom', h = bath ? H : 0.08, t = bath ? 0.012 : 0.016, mat = bath ? M.kafel : M.plinth;
     const x1 = Math.max(x, a), x2 = Math.min(x + w, a + e), z1 = Math.max(z, c), z2 = Math.min(z + d, c + f), near = (u, v) => Math.abs(u - v) < 0.07;
@@ -35,7 +35,7 @@ export function interior(unit, light = false) {
   plan.walls.forEach((r) => wallBox(b, r)); plan.cols.forEach(([x, z, w, d]) => wallBox(b, [x - 0.002, z - 0.002, w + 0.004, d + 0.004]));
   for (const o of plan.opens) { addOpening(b, o, CUT, { wall: M.wall, cap: M.cap, inside: true }); b.box(o.t === 'entry' ? M.hall : M.wood, o.r[2], 0.02, o.r[3], o.r[0] + o.r[2] / 2, 0.004, o.r[1] + o.r[3] / 2); }
   finish(b, plan);
-  if (plan.balcony) addBalcony(b, plan.balcony);
+  if (plan.balcony) addBalcony(b, plan.balcony, unit.floor % 2 === 0 && !plan.balcony.loggia ? (plan.balcony.r[0] + plan.balcony.r[2] / 2 < plan.w / 2 ? 1 : -1) : 0); // taroqlar maketdagidek 2 va 4-qavatda
   // yurish xaritasi uchun: ochiq eshik tabaqalari
   g.userData.leaves = plan.opens.filter((o) => o.s && o.t !== 'gap').flatMap((o) => { const [x, z, w, d] = o.r, h = w > d, L = h ? w : d, t = h ? d : w; return (o.two ? [[0, L / 2], [1, L / 2]] : [[o.h ?? 0, L]]).map(([e, l]) => { const u = e ? L - 0.05 : 0, a = o.s > 0 ? t : -l; return h ? [x + u, z + a, 0.05, l] : [x + a, z + u, l, 0.05]; }); });
   g.add(b.build());

@@ -18,16 +18,17 @@ def pack(v,t):
 B=bpy.data.collections['Blok']
 if 'geo' in W:
     g=collections.defaultdict(lambda:[[],[],0]); objs=[o for o in B.all_objects if o.type=='MESH']+[o for o in sc.objects if o.name.startswith('belgi_') and o.type in('MESH','FONT')]
-    n=0
+    n=0; OY=[]
     for o in objs:
         v,t,mi,nm=tris(o)
         if o.name.startswith('belgi_') and v[:,0].mean()<-30: continue
-        v,keep=adapt(o.name,v,t); ok=keep[t[:,0]]; t,mi=t[ok],mi[ok]
+        v,keep,old=adapt(o.name,v,t); ok=keep[t[:,0]]; t,mi=t[ok],mi[ok]
+        if any(m=='oyna' for m in nm): vq=old[t[[nm[min(k,len(nm)-1)]=='oyna' for k in mi]]].reshape(-1,36); OY.extend([[round(float(r.min()),3),round(float(r.max()),3)] for r in vq])
         n+=o.name.startswith('belgi_')
         for k in np.unique(mi):
             tt=t[mi==k]; use,inv=np.unique(tt,return_inverse=True); key=nm[min(k,len(nm)-1)]
             e=g[key]; e[1].append(inv.reshape(-1,3)+e[2]); e[0].append(v[use]); e[2]+=len(use)
-    out={k:pack(np.concatenate(a),np.concatenate(b)) for k,(a,b,_) in g.items()}; json.dump(out,open(OUT+'/bino.json','w'),separators=(',',':')); print('belgi',n,{k:v['n'] for k,v in out.items()})
+    out={k:pack(np.concatenate(a),np.concatenate(b)) for k,(a,b,_) in g.items()}; out['oyna']['v']=OY; assert len(OY)*12==out['oyna']['n']; json.dump(out,open(OUT+'/bino.json','w'),separators=(',',':')); print('belgi',n,{k:v['n'] for k,v in out.items()})
     print('chiroqlar',[(o.name,o.data.type,o.data.energy) for o in B.all_objects if o.type=='LIGHT'])
 def setup(w,h):
     s=bpy.data.scenes.new('r'); bpy.context.window.scene=s; s.render.engine='CYCLES'; s.cycles.device='CPU'; s.cycles.use_adaptive_sampling=False; s.render.image_settings.file_format='PNG'; s.view_settings.view_transform='Standard'; s.view_settings.look='None'

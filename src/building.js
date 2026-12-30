@@ -50,8 +50,9 @@ function shell() {
   for (const [k, v] of Object.entries(BINO)) {
     const q = faceted(geo(v));
     if (k === 'oyna') {
-      const p = q.attributes.position, id = new Float32Array(p.count); for (let i = 0; i < p.count; i++) id[i] = Math.floor(i / 36) + 1; q.setAttribute('win', new T.BufferAttribute(id, 1));
-      const side = (name, ok, u) => { const f = pickFaces(q, ok), a = f.attributes.position, uv = f.attributes.uv; for (let i = 0; i < a.count; i++) uv.setXY(i, u(a.getX(i), a.getZ(i)), a.getY(i) / 19.7); add(f, windowMat(name), false); };
+      const p = q.attributes.position, id = new Float32Array(p.count), pic = new Float32Array(p.count); for (let i = 0; i < p.count; i++) id[i] = Math.floor(i / 36) + 1; q.setAttribute('win', new T.BufferAttribute(id, 1));
+      v.v.forEach(([a, b], w) => { let lo = 1e9, hi = -1e9; for (let i = w * 36; i < w * 36 + 36; i++) { lo = Math.min(lo, p.getY(i)); hi = Math.max(hi, p.getY(i)); } for (let i = w * 36; i < w * 36 + 36; i++) pic[i] = a + ((p.getY(i) - lo) / (hi - lo)) * (b - a); }); q.setAttribute('pic', new T.BufferAttribute(pic, 1)); // parda surati oyna bilan birga cho'ziladi
+      const side = (name, ok, u) => { const f = pickFaces(q, ok), a = f.attributes.position, uv = f.attributes.uv; for (let i = 0; i < a.count; i++) uv.setXY(i, u(a.getX(i), a.getZ(i)), f.attributes.pic.getX(i) / 19.7); add(f, windowMat(name), false); };
       side('old', (x, y, z) => z > 0.7, (x) => (x + 25.06) / 50.12); side('orqa', (x, y, z) => z < -0.7, (x) => (25.06 - x) / 50.12); side('yon', (x) => Math.abs(x) > 0.7, (x, z) => 0.5 - z / 14);
       continue;
     }
