@@ -1,0 +1,105 @@
+// Kun vaqti va ob-havo: osmon, quyosh, tuman, yomg'ir, qor
+import * as T from 'three';
+import { M } from './kit.js';
+import { lampMat, leafMats, cityLit } from './site.js';
+
+export const TIMES = {
+  morning: { label: 'Tong', az: 100, el: 17, sun: '#ffd2a0', i: 3.0, top: '#5f92c4', hor: '#f3d9bd', amb: 0.75, night: 0, exp: 0.95 },
+  day: { label: 'Kun', az: 145, el: 52, sun: '#fff3e2', i: 3.6, top: '#3b7dc2', hor: '#cfe2ee', amb: 0.85, night: 0, exp: 0.9 },
+  evening: { label: 'Oqshom', az: 240, el: 15, sun: '#ff9a55', i: 3.8, top: '#5a6da3', hor: '#f3bd98', amb: 1.5, night: 0.5, exp: 1.2 },
+  night: { label: 'Tun', az: 210, el: 42, sun: '#9db8e8', i: 0.45, top: '#0a1226', hor: '#25324f', amb: 0.5, night: 1, exp: 1.1 },
+};
+export const WEATHER = {
+  clear: { label: 'Ochiq', cloud: 0.32, dim: 1, fog: 0.0012, grey: 0, rain: 0, snow: 0 },
+  cloudy: { label: 'Bulutli', cloud: 0.8, dim: 0.3, fog: 0.002, grey: 0.6, rain: 0, snow: 0 },
+  rain: { label: "Yomg'ir", cloud: 1, dim: 0.2, fog: 0.003, grey: 0.85, rain: 1, snow: 0 },
+  snow: { label: 'Qor', cloud: 0.85, dim: 0.55, fog: 0.0022, grey: 0.6, rain: 0, snow: 1 },
+};
+const C = (h) => new T.Color(h);
+const mix = (a, b, k) => a + (b - a) * k;
+
+export function buildEnv(scene, renderer) {
+  const sun = new T.DirectionalLight('#fff', 3); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
+  const hemi = new T.HemisphereLight('#fff', '#8a8272', 0.6); scene.add(hemi);
+  scene.fog = new T.FogExp2('#cfe2ee', 0.0015);
+  const uni = { top: { value: C('#3b7dc2') }, hor: { value: C('#cfe2ee') }, sunC: { value: C('#fff') }, dir: { value: new T.Vector3(0, 1, 0) }, cloud: { value: 0.3 }, night: { value: 0 }, t: { value: 0 } };
+  const dome = new T.Mesh(new T.SphereGeometry(800, 48, 24), new T.ShaderMaterial({
+    side: T.BackSide, depthWrite: false, fog: false, uniforms: uni,
+    vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `varying vec3 v; uniform vec3 top,hor,sunC,dir; uniform float cloud,night,t;
+      float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+      float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.; a*=.5; } return s; }
+      void main(){ vec3 d=normalize(v); float y=max(d.y,0.); vec3 c=mix(hor,top,pow(y,.55));
+        float s=max(dot(d,dir),0.); c+=sunC*(pow(s,900.)*(night>.9?1.2:4.)+pow(s,24.)*.22*(1.-cloud*.8));
+        vec2 p=d.xz/(d.y+.12)*1.4+t*.006; float f=smoothstep(1.02-cloud*.72,1.12-cloud*.45,fbm(p)*1.35)*smoothstep(.0,.14,d.y);
+        vec3 cc=mix(hor*1.08,mix(vec3(1.),hor,.45)*mix(1.,.16,night),.55); c=mix(c,cc*(1.-.25*cloud*fbm(p+3.)),f*.88);
+        if(night>.5&&d.y>.05){ vec2 g=floor(d.xz/(d.y+.4)*230.); c+=step(.9975,h(g))*(night-.5)*1.4*(1.-f); }
+        gl_FragColor=vec4(c,1.); 
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  })); dome.renderOrder = -1; dome.frustumCulled = false; scene.add(dome);
+
+  // muhit aksi (shisha va yoritish uchun)
+  const pm = new T.PMREMGenerator(renderer), envScene = new T.Scene(), dome2 = new T.Mesh(dome.geometry, dome.material); envScene.add(dome2);
+  const ground = new T.Mesh(new T.CircleGeometry(700, 32).rotateX(-Math.PI / 2).translate(0, -20, 0), new T.MeshBasicMaterial({ color: '#777' })); envScene.add(ground);
+  let rt = null;
+
+  // yog'in
+  const N = 9000, A = 110, Hh = 60, base = new Float32Array(N * 3); for (let i = 0; i < N; i++) { base[i * 3] = (Math.random() - 0.5) * A; base[i * 3 + 1] = Math.random() * Hh; base[i * 3 + 2] = (Math.random() - 0.5) * A; }
+  const rg = new T.BufferGeometry(), rp = new Float32Array(N * 6), rk = new Float32Array(N * 2); for (let i = 0; i < N; i++) for (let j = 0; j < 2; j++) { rp.set(base.subarray(i * 3, i * 3 + 3), i * 6 + j * 3); rk[i * 2 + j] = j; }
+  rg.setAttribute('position', new T.BufferAttribute(rp, 3)); rg.setAttribute('k', new T.BufferAttribute(rk, 1));
+  const pu = { t: { value: 0 }, c: { value: new T.Vector3() }, op: { value: 0 } };
+  const wrap = `vec3 p=position; p.y-=t*SPD; p.x+=WX; p.z+=WZ; p.xz=mod(p.xz-c.xz+${A / 2}.,${A}.)-${A / 2}.+c.xz; float b=c.y-${Hh / 2}.; p.y=mod(p.y-b,${Hh}.)+b;`;
+  const rain = new T.LineSegments(rg, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...pu, op: { value: 0 } },
+    vertexShader: `uniform float t; uniform vec3 c; attribute float k; varying float a; void main(){ ${wrap.replace('SPD', '26.').replace('WX', '0.').replace('WZ', '0.')} p.y+=k*.75; p.x+=k*.06; a=1.-k; if(p.y<0.) a=0.; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+    fragmentShader: 'uniform float op; varying float a; void main(){ gl_FragColor=vec4(.8,.87,.93,.42*op*(.3+a*.7)); }' }));
+  const sg = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(base, 3));
+  const snow = new T.Points(sg, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...pu, op: { value: 0 } },
+    vertexShader: `uniform float t; uniform vec3 c; void main(){ ${wrap.replace('SPD', '2.2').replace('WX', 'sin(t*.7+position.z)*.8').replace('WZ', 'cos(t*.5+position.x)*.8')} vec4 m=viewMatrix*vec4(p,1.); gl_PointSize=clamp(130./-m.z,1.5,9.); gl_Position=projectionMatrix*m; }`,
+    fragmentShader: 'uniform float op; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(1.,1.,1.,op*.9*smoothstep(.5,.2,d)); }' }));
+  for (const m of [rain, snow]) { m.frustumCulled = false; scene.add(m); }
+
+  const snowy = [M.grass, M.paving, M.roof, M.asphalt, cityLit, ...leafMats].map((m, i) => ({ m, c: m.color.clone(), map: m.map, k: [1, 0.8, 1, 0.35, 0.5, 0.75, 0.75, 0.75][i] }));
+  const white = C('#f4f7fa');
+
+  const calc = (time, wx) => {
+    const a = TIMES[time], w = WEATHER[wx], g = C(time === 'night' ? '#1a2130' : time === 'evening' ? '#8d8a90' : '#aab4bb');
+    return { az: a.az, el: a.el, i: a.i * w.dim, amb: a.amb * (1 + w.grey * 0.5 + w.snow * 0.5), night: Math.max(a.night, w.rain * 0.3), dark: a.night, exp: a.exp, cloud: w.cloud, fog: w.fog, rain: w.rain, snow: w.snow, sun: C(a.sun), top: C(a.top).lerp(g, w.grey), hor: C(a.hor).lerp(g.clone().multiplyScalar(1.12), w.grey) };
+  };
+  let time = 'day', wx = 'clear', cur = calc(time, wx), from = cur, k = 1, night = 0, clock = 0, frame = 0;
+  const focus = { c: new T.Vector3(), r: 95 }, goal = { c: new T.Vector3(), r: 95 };
+
+  function apply() {
+    const az = T.MathUtils.degToRad(cur.az), el = T.MathUtils.degToRad(cur.el); uni.dir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+    sun.color.copy(cur.sun); sun.intensity = cur.i; hemi.color.copy(cur.hor).lerp(cur.top, 0.3).lerp(C('#fff'), 0.35); hemi.intensity = cur.amb;
+    uni.top.value.copy(cur.top); uni.hor.value.copy(cur.hor); uni.sunC.value.copy(cur.sun).multiplyScalar(Math.min(1, cur.i / 3)); uni.cloud.value = cur.cloud; uni.night.value = cur.dark;
+    scene.fog.color.copy(cur.hor); scene.fog.density = cur.fog; renderer.toneMappingExposure = cur.exp; night = cur.night;
+    M.glassLit.emissiveIntensity = 1.5 * night; M.shopGlass.emissiveIntensity = 1.1 * night; lampMat.emissiveIntensity = 3.5 * night;
+    for (const q of snowy) q.m.color.copy(q.c).lerp(white, q.k * cur.snow).multiplyScalar(q.m === M.paving || q.m === M.asphalt ? 1 - 0.3 * cur.rain : 1);
+    if (cur.snow > 0.5 !== (M.grass.map === null)) for (const q of [snowy[0]]) { q.m.map = cur.snow > 0.5 ? null : q.map; q.m.needsUpdate = true; }
+    M.asphalt.roughness = 0.95 - 0.6 * cur.rain; M.paving.roughness = 0.85 - 0.5 * cur.rain;
+    ground.material.color.copy(cur.hor).multiplyScalar(0.45);
+  }
+  function bake() { dome2.material = dome.material; const old = rt; const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; rt = pm.fromScene(envScene, 0, 1, 1000); renderer.toneMapping = tm; scene.environment = rt.texture; scene.environmentIntensity = 0.55; old?.dispose(); }
+  apply(); bake();
+
+  return {
+    get time() { return time; }, get weather() { return wx; }, get night() { return night; }, get outdoor() { return cur.rain < 0.5 && cur.dark < 0.9 ? 1 : 0; },
+    set(t, w) { time = t ?? time; wx = w ?? wx; from = cur; k = 0; },
+    /** Soyani diqqat markaziga qaratadi: xonadonda aniqroq soya. */
+    focus(c, r) { goal.c.copy(c); goal.r = r; },
+    update(dt, cam, precip) {
+      clock += dt; uni.t.value = clock; dome.position.copy(cam.position);
+      if (k < 1) {
+        k = Math.min(1, k + dt / 1.8); const e = k * k * (3 - 2 * k), to = calc(time, wx), n = {};
+        for (const p in to) n[p] = to[p].isColor ? from[p].clone().lerp(to[p], e) : mix(from[p], to[p], e); cur = n; apply();
+        if (k === 1 || ++frame % 12 === 0) bake();
+      }
+      if (focus.r !== goal.r || !focus.c.equals(goal.c)) { focus.r = goal.r; focus.c.copy(goal.c); const s = sun.shadow.camera; s.left = s.bottom = -focus.r; s.right = s.top = focus.r; s.near = 1; s.far = 420; s.updateProjectionMatrix(); }
+      sun.target.position.copy(focus.c); sun.position.copy(uni.dir.value).multiplyScalar(200).add(focus.c);
+      for (const [m, v] of [[rain, cur.rain], [snow, cur.snow]]) { const u = m.material.uniforms, q = precip ? v : 0; u.op.value += (q - u.op.value) * Math.min(1, dt * 3); u.t.value = clock; u.c.value.copy(cam.position); m.visible = u.op.value > 0.02; }
+    },
+  };
+}

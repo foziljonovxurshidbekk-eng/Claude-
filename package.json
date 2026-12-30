@@ -1,0 +1,28 @@
+{
+  "name": "loyiha-3d",
+  "version": "1.0.0",
+  "description": "Savdo ofisi uchun interaktiv 3D loyiha taqdimoti",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/foziljonovxurshidbekk-eng/Claude-.git"
+  },
+  "bugs": {
+    "url": "https://github.com/foziljonovxurshidbekk-eng/Claude-/issues"
+  },
+  "homepage": "https://github.com/foziljonovxurshidbekk-eng/Claude-#readme",
+  "dependencies": {
+    "@fontsource-variable/onest": "^6.0.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  },
+  "private": true,
+  "type": "module"
+}
