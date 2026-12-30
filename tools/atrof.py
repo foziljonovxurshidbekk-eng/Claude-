@@ -13,7 +13,7 @@ KX, KY = 111320 * math.cos(math.radians(POINT[0])), 111132; C, S = math.cos(math
 def world(lon, lat, *_):
     e, n = (np.asarray(lon) - POINT[1]) * KX, (np.asarray(lat) - POINT[0]) * KY
     return 175 - (e * C + n * S), -e * S + n * C  # x: 1-uydan 6-uyga kamayadi, z: soyga
-AREA = box(-1450, -1150, 1450, 1150); LOYIHA = box(-220, -34, 290, 112); SOY = box(-2000, 48, 2000, 98); YOL_Z, REAL_Z = -25, -34.6
+AREA = box(-1450, -1150, 1450, 1150); LOYIHA = box(-220, -34, 290, 112); SOY = box(-2000, 48, 2000, 98); YOL_Z = REAL_Z = -34.4
 WIDTH = dict(motorway=14, trunk=14, primary=12, secondary=10, tertiary=8, residential=6, living_street=5, unclassified=6, service=4, track=4, standard_gauge=3.2)
 def mesh(g, y):
     V, T = [], []
@@ -31,15 +31,15 @@ def main(fb, fr, fsite, out):
         l = transform(world, shape(a['g']))
         if l.geom_type != 'LineString' or not l.intersects(AREA): continue
         c = [(x, YOL_Z if abs(z - REAL_Z) < 9 and -1282 < x < 670 else z) for x, z in l.coords]; l = LineString(c)
-        if all(z == YOL_Z for _, z in c): continue  # asosiy yo'l maketning o'zida bor
+        if all(z == YOL_Z for _, z in c): continue  # asosiy yo'l: src/road.js
         (rails if a['class'] == 'standard_gauge' else roads).append(l.buffer(w / 2, quad_segs=3))
-    road = unary_union(roads).intersection(AREA); core = road.difference(LOYIHA.union(box(-1282, -31, 670, -19))); rail = unary_union(rails).intersection(AREA).difference(road) if rails else None
+    road = unary_union(roads).intersection(AREA); core = road.difference(LOYIHA.union(box(-1282, -41.9, 670, -26.9))); rail = unary_union(rails).intersection(AREA).difference(road) if rails else None
     B = []; rnd = random.Random(7)
     for a in json.load(open(fb)):
         g = transform(world, shape(a['g']))
         for p in getattr(g, 'geoms', [g]):
             p = p.simplify(.35); 
-            if p.area < 14 or not AREA.contains(p) or p.intersects(LOYIHA) or p.intersects(SOY) or p.intersects(box(-1282, -33, 670, -17)): continue
+            if p.area < 14 or not AREA.contains(p) or p.intersects(LOYIHA) or p.intersects(SOY) or p.intersects(box(-1282, -42, 670, -17)): continue
             if p.intersection(core).area > .25 * p.area: continue
             B.append((p, a.get('num_floors'), None))
     # Bazada yo'q yangi binolar: sun'iy yo'ldosh suratidan qo'lda o'lchangan (tools/atrof_qoshimcha.json)
@@ -62,13 +62,13 @@ def main(fb, fr, fsite, out):
         q = c[:-1] if hip else [tuple(x) for x in list(p.exterior.coords)[:-1]]; q = q if Polygon(q).exterior.is_ccw else q[::-1]
         data.append([round(h * 10), int(hip) + (2 * own['tom'] if own else 0), *[round(v * 10) for xy in q for v in xy]])
     tree = STRtree([p.buffer(2.2) for p, *_ in B]); hit = lambda x, z: len(tree.query(Point(x, z), 'intersects')) > 0 or road_b.contains(Point(x, z)); road_b = road.buffer(2)
-    site = json.load(open(fsite)); terak = [t for t in site['inst']['Terak'] if not hit(t[0] + 175, t[2])]; dense = STRtree([p.buffer(55) for p, *_ in B])
+    site = json.load(open(fsite)); terak = [t for t in site['inst']['Terak'] if not hit(t[0] + 175, t[2]) and not -47 < t[2] < -14]; dense = STRtree([p.buffer(55) for p, *_ in B])
     terak = [t for t in terak if len(dense.query(Point(t[0] + 175, t[2]), 'intersects')) < 4]; trees = []
     near = [b for b in B if b[0].distance(LOYIHA) < 260]  # suratda loyiha yonidagi bog'lar quyuq
-    while len(trees) < 2600:  # hovli daraxtlari
+    while len(trees) < 2700:  # hovli daraxtlari
         p = rnd.choice(near if len(trees) % 2 else B)[0]; x, z = p.centroid.x + rnd.gauss(0, 17), p.centroid.y + rnd.gauss(0, 17)
-        if AREA.contains(Point(x, z)) and not hit(x, z) and not LOYIHA.buffer(8).contains(Point(x, z)) and not SOY.contains(Point(x, z)) and not -34 < z < -14: trees.append([round(x, 1), round(z, 1), round(.7 + rnd.random() * .5, 2)])
-    zone = unary_union([p.buffer(8, quad_segs=2) for p, *_ in B]).buffer(-3.5, quad_segs=2).simplify(1).difference(LOYIHA).difference(SOY).difference(box(-1500, -33, 1500, -17)); bridge = road.intersection(SOY)
+        if AREA.contains(Point(x, z)) and not hit(x, z) and not LOYIHA.buffer(8).contains(Point(x, z)) and not SOY.contains(Point(x, z)) and not -47 < z < -14: trees.append([round(x, 1), round(z, 1), round(.7 + rnd.random() * .5, 2)])
+    zone = unary_union([p.buffer(8, quad_segs=2) for p, *_ in B]).buffer(-3.5, quad_segs=2).simplify(1).difference(LOYIHA).difference(SOY).difference(box(-1282, -46, 670, -17)); bridge = road.intersection(SOY)
     pr = [[[round(x, 1), round(z, 1)] for x, z in g.exterior.coords] for g in getattr(bridge, 'geoms', [bridge]) if g.area > 40]
     res = dict(bino=data, daraxt=trees, terak=terak, kuprik=pr, yol=pack(*mesh(core, .14)), hovli=pack(*mesh(zone, .115)))
     if rail and not rail.is_empty: res['temir'] = pack(*mesh(rail, .13))

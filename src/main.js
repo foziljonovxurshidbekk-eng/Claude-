@@ -1,3 +1,4 @@
+import { setRoom } from './light.js';
 import '@fontsource/tenor-sans';
 import '@fontsource-variable/wix-madefor-display';
 import * as T from 'three';
@@ -110,7 +111,7 @@ let pending = null;
 function go(view, { block = null, floor = null, unit = null } = {}) {
   const same = state.view === 'unit' && view === 'unit' && state.block === block && state.floor === floor;
   Object.assign(state, { view, block, floor, unit }); idle = 0; hover.visible = false;
-  clearOpen(); holder = null; life.inside(null); setCut(block, view === 'floor' || view === 'unit' ? floor : null);
+  clearOpen(); holder = null; life.inside(null); setRoom(null); setCut(block, view === 'floor' || view === 'unit' ? floor : null);
   const b = blocks.get(block), y = floor ? floorY(floor) : 0;
   if (view === 'floor' || view === 'unit') {
     const show = units.filter((u) => u.block === block && u.floor === floor && (view === 'floor' || u === unit));
@@ -120,6 +121,7 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
     open.push({ group: holder, furniture: all, lines: null });
     holder.updateMatrixWorld(true);
     const world = (l, o) => { const a = o.localToWorld(new T.Vector3(l.r[0], 0, l.r[1])), c = o.localToWorld(new T.Vector3(l.r[2], 0, l.r[3])); return { p: o.localToWorld(new T.Vector3(l.x, 2.25, l.z)), r: [Math.min(a.x, c.x), Math.min(a.z, c.z), Math.max(a.x, c.x), Math.max(a.z, c.z)] }; };
+    if (view === 'floor') setRoom([b.x - HOUSE.w / 2, -9, b.x + HOUSE.w / 2, 9], y); else { const g = open[0].group, p = unit.plan, c = [[-0.45, -0.1], [p.w + 0.45, p.d + 0.1]].map(([x, z]) => g.localToWorld(new T.Vector3(x, 0, z))); setRoom([Math.min(c[0].x, c[1].x), Math.min(c[0].z, c[1].z), Math.max(c[0].x, c[1].x), Math.max(c[0].z, c[1].z)], y); }
     setRoomLamps([...open.flatMap((it) => (it.lamps ?? []).map((l) => world(l, it.group))), ...(view === 'floor' ? CORE_LAMPS.map((l) => world(l, holder)) : [])]);
   }
   if (view === 'unit') life.inside(open[0], unit);
@@ -223,4 +225,4 @@ resize(); camera.position.set(330, 150, 260); controls.target.set(70, 0, 12); go
 let manual = false;
 renderer.setAnimationLoop((t) => { timer.update(t); if (manual) return; const dt = timer.getDelta(); step(Math.min(0.05, dt));
   slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 1); if (slow > 90 && res > 1 && devicePixelRatio > 1) { res = res > 1.5 ? 1.5 : 1; slow = 0; resize(); } else if (slow > 150 && post.on) { post.on = false; slow = 0; } else if (slow > 150 && site.detail > 0.4) { site.detail *= 0.7; slow = 0; } }); // sekin videokartada aniqlik o'zi pasayadi
-if (import.meta.env.DEV) window.__app = { get life() { return life; }, app, renderer, camera, step(sec) { manual = true; const n = Math.ceil(sec / 0.05), r = renderer.render; renderer.render = () => {}; for (let i = 0; i < n - 1; i++) step(0.05); renderer.render = r; tick = 0; step(0.05); idle = 0; } };
+if (import.meta.env.DEV) window.__app = { get life() { return life; }, app, renderer, camera, step(sec) { manual = true; const n = Math.ceil(sec / 0.05), r = renderer.render; renderer.render = (q, c) => { if (q !== scene) r.call(renderer, q, c); }; /* osmon yorug'ligi baribir hisoblanadi */ for (let i = 0; i < n - 1; i++) step(0.05); renderer.render = r; tick = 0; step(0.05); idle = 0; } };

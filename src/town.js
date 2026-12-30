@@ -11,7 +11,7 @@ const facade = (lit) => { rs = 5; return canvasTex(512, (g, s) => { g.fillStyle 
 const wall = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map: facade(false), emissive: '#ffffff', emissiveMap: facade(true), emissiveIntensity: 0 });
 patch(wall, `{ float s=nf(vec2(vW.x+vW.z,vW.y*.35)*.9); diffuseColor.rgb*=mix(.62,1.,smoothstep(0.,1.1,vW.y+s*.5-.15))*(.8+.3*s)*(.9+.2*nf(vW.xz*.05)); }`); // devor etagi va yomg'ir izlari
 const roof = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: T.DoubleSide }), over = { polygonOffset: true, polygonOffsetFactor: -1 };
-const yard = ground(0.72, ['1.06', '1.03', '1'], { ...over, polygonOffsetUnits: -8 }), road = M.asphalt.clone(), rail = new T.MeshStandardMaterial({ color: '#6f675f', roughness: 1, ...over, polygonOffsetUnits: -12 });
+const yard = ground(0.55, ['.96', '.98', '.92'], { ...over, polygonOffsetUnits: -8 }), road = M.asphalt.clone(), rail = new T.MeshStandardMaterial({ color: '#6f675f', roughness: 1, ...over, polygonOffsetUnits: -12 });
 Object.assign(road, over, { polygonOffsetUnits: -16 });
 export const townMats = [roof, road];
 
@@ -34,7 +34,7 @@ export async function buildTown(scene, tree) {
       tri(E[0], E[1], r1); tri(E[0], r1, r0); tri(E[2], E[3], r0); tri(E[2], r0, r1); tri(E[1], E[2], r1); tri(E[3], E[0], r0);
     } else for (const t of T.ShapeUtils.triangulateShape(P.map(([x, z]) => new T.Vector2(x, z)), [])) tri(...t.map((i) => [P[i][0], h, P[i][1]]));
   }
-  const mesh = (p, c, m, uv) => { const g = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(p, 3)).setAttribute('color', new T.Float32BufferAttribute(c, 3)).setAttribute('uv', new T.Float32BufferAttribute(uv ?? new Float32Array((p.length / 3) * 2), 2)); g.computeVertexNormals(); root.add(new T.Mesh(g, m)); };
+  const mesh = (p, c, m, uv) => { const g = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(p, 3)).setAttribute('color', new T.Float32BufferAttribute(c, 3)).setAttribute('uv', new T.Float32BufferAttribute(uv ?? new Float32Array((p.length / 3) * 2), 2)); g.computeVertexNormals(); const q = new T.Mesh(g, m); g.computeBoundingSphere(); q.receiveShadow = true; q.castShadow = g.boundingSphere.center.length() < 520; root.add(q); };
   patch(roof, `{ float u=dot(vW.xz,normalize(vec2(.8,.6))), w=fwidth(u); diffuseColor.rgb*=1.-.22*(1.-smoothstep(.05,.3,w))*smoothstep(.25,.0,abs(fract(u*2.2)-.5)); float s=nf(vW.xz*.35); diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.62)*(.66+.55*s); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.29,.22),smoothstep(.56,.8,nf(vW.xz*.8+30.))*.4*(1.-snowU)); }`);
   const base = roof.onBeforeCompile; roof.onBeforeCompile = (s) => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (dot((viewMatrix*vec4(0.,1.,0.,0.)).xyz,normal)<0.) normal=-normal;'); };
   for (const c of cells.values()) { mesh(c.w, c.wc, wall, c.wu); mesh(c.r, c.rc, roof); }

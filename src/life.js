@@ -1,5 +1,6 @@
 // Jonli harakat: tashqarida piyodalar, bolalar va mashinalar, xonadon ichida odamlar
 import * as T from 'three';
+import { ROAD } from './road.js';
 import { BLOCKS } from './data.js';
 import { buildCrowd, ADULTS, KIDS } from './crowd.js';
 import { buildCars } from './cars.js';
@@ -7,18 +8,18 @@ import { walkMap } from './path.js';
 
 const R = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
 // Piyoda yo'laklari: [z, qancha chetga chiqishi, x dan, x gacha]
-const WALKS = [[11.3, 0.25, -162, 205], [-9.9, 0.6, -162, 205], [51.7, 0.8, -188, 215]];
+const WALKS = [[11.3, 0.25, -162, 205], [-9.9, 0.6, -162, 205], [51.7, 0.8, -188, 215], [-44.2, 0.8, -190, 230]];
 // Yo'l bo'laklari: [z, yo'nalish, tezlik]; o'ng tomondan yuriladi
-const LANES = [[-21.9, 1, 9.5], [-27.2, -1, 8.5], [48.9, 1, 5], [47, -1, 4.5]], EDGE = 300;
+const LANES = [[ROAD.lanes[0], 1, 11], [ROAD.lanes[1], 1, 13.5], [ROAD.lanes[2], -1, 13], [ROAD.lanes[3], -1, 11.5], [48.9, 1, 5]], EDGE = 300;
 const turn = (p, want, k) => { p.a += Math.atan2(Math.sin(want - p.a), Math.cos(want - p.a)) * Math.min(1, k); };
 
 export async function buildLife(scene, site) {
   const people = [], base = (p) => ({ clip: 'walk', phase: R(0, 2), a: 0, k: R(0.97, 1.03), pause: 0, on: true, ...p });
-  for (let i = 0; i < 42; i++) { const [z, d, a, b] = WALKS[i % 3], dir = i % 2 ? 1 : -1; people.push(base({ who: ADULTS[i % ADULTS.length], x: R(a, b), y: 0.1, z: z + R(-d, d), from: a, to: b, dir, a: (dir * Math.PI) / 2, v: R(1.15, 1.4) })); }
+  for (let i = 0; i < 42; i++) { const [z, d, a, b] = WALKS[i % 4], dir = i % 2 ? 1 : -1; people.push(base({ who: ADULTS[i % ADULTS.length], x: R(a, b), y: 0.1, z: z + R(-d, d), from: a, to: b, dir, a: (dir * Math.PI) / 2, v: R(1.15, 1.4) })); }
   for (const b of BLOCKS) for (let i = 0; i < 4; i++) { const c = [b.x - 8, 23]; people.push(base({ kid: true, who: KIDS[(i + b.id) % 3], c, x: c[0] + R(-6, 6), y: 0.18, z: c[1] + R(-4, 5), tx: c[0], tz: c[1], v: R(2, 2.6), k: R(0.86, 0.98), pause: R(0, 4) })); }
   const indoor = [0, 1, 2].map((i) => base({ indoor: true, who: ADULTS[i], on: false, k: 1 })); people.push(...indoor);
 
-  const moving = []; LANES.forEach(([z, dir, v], l) => { const n = [2, 1, 1, 0][l]; for (let i = 0; i < n; i++) moving.push({ z, dir, v: v * R(0.97, 1.03), x: -EDGE + ((i + R(0.1, 0.8)) * 2 * EDGE) / n, m: (i * 2 + l) % 5, y: 0.02, a: dir > 0 ? 0 : Math.PI }); });
+  const moving = []; LANES.forEach(([z, dir, v], l) => { const n = [1, 1, 1, 1, 1][l]; for (let i = 0; i < n; i++) moving.push({ z, dir, v: v * R(0.97, 1.03), x: -EDGE + ((i + R(0.1, 0.8)) * 2 * EDGE) / n, m: (i * 2 + l) % 5, y: 0.02, a: dir > 0 ? 0 : Math.PI }); });
   const [crowd, fleet] = await Promise.all([buildCrowd(scene, people), buildCars(scene, [...site.parked, ...moving])]);
 
   const tread = (p, s) => { const q = crowd.stride(p.who); p.clip = 'walk'; p.phase += s / ((q.walk || 1.4) * p.k); }, rest = (p, dt) => { if (p.clip !== 'idle') { p.clip = 'idle'; p.phase = R(0, 2); } p.phase += dt / crowd.stride(p.who).idle; };

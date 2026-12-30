@@ -4,12 +4,15 @@ import { M, canvasTex } from './kit.js';
 import { baked, flat, geo, faceted } from './tex.js';
 import { buildTown } from './town.js';
 import { leafMats, plant, ground } from './nature.js';
+import { buildRoad, roadTrees, roadLamps } from './road.js';
+import { bakeLight } from './light.js';
+import { BLOCKS } from './data.js';
 import { SHIFT, parkedCars, extraLines } from './parking.js';
 
 const S = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.85, ...o });
 export const lampMat = S('#fff4dc', { emissive: '#ffd79a', emissiveIntensity: 0 });
 export { leafMats };
-const field = ground(0.4, ['1.02', '1', '.96']), water = S('#3f5148', { roughness: 0.08, metalness: 0.1, envMapIntensity: 1 });
+const field = ground(0.3, ['.9', '.96', '.86']), water = S('#3f5148', { roughness: 0.08, metalness: 0.1, envMapIntensity: 1 });
 export const cityLit = field;
 const wt = { value: 0 };
 water.onBeforeCompile = (sh) => {
@@ -44,8 +47,10 @@ export async function buildSite(scene) {
     }
   };
   // barglar uch zichlikda: yaqinda maketdagidek qalin
-  const inst = D.site.inst, parts = (d) => Object.entries(d).map(([k, v]) => [flatGeo(geo(v)), NAMES[k]]);
-  const tree = (n, steps) => plant(D.daraxt, n, steps), town = await buildTown(scene, tree('Daraxt1', [[56, 5.3]])[0]); // atrofdagi real mahalla
+  const inst = D.site.inst; buildRoad(scene); for (const [x, z, n, k] of roadTrees()) inst[`Daraxt${n}`].push([x - SHIFT, 0.1, z, x * 2.1, k]); for (const [x, z, a] of roadLamps()) inst.Chiroq.push([x - SHIFT, 0.13, z, a, 1.25]);
+  bakeLight([0, 1, 2, 3].flatMap((n) => inst[`Daraxt${n}`].map(([x, , z, , k]) => [x + SHIFT, z, 2.4 * k, 6.6 * k])), [...inst.Chiroq.map(([x, , z, a]) => [x + SHIFT + Math.cos(a) * 0.9, 4.2, z - Math.sin(a) * 0.9, 34]), ...BLOCKS.flatMap((b) => [-20, -12, -4, 4, 12, 20].map((x) => [b.x + x, 2.4, -8.6, 16]))]);
+  const parts = (d) => Object.entries(d).map(([k, v]) => [flatGeo(geo(v)), NAMES[k]]);
+  const tree = (n, steps) => plant(D.daraxt, n, steps), town = await buildTown(scene, tree('Daraxt1', [[76, 6.2]])[0]); // atrofdagi real mahalla
   for (const n of [0, 1, 2, 3]) place(inst[`Daraxt${n}`], tree(`Daraxt${n}`, [[1, 1.05], [2, 1.35], [6, 2.1], [20, 3.5]]), { at: [24, 58, 125] });
   place(town.terak, tree('Terak', [[1, 1.1], [3, 1.7], [9, 2.7], [30, 4.6]]), { shadow: false, at: [36, 80, 140] }); place(inst.Buta, tree('Buta', [[4, 1.5], [12, 2.3], [40, 3.8]]), { at: [18, 60] }); place(inst.Chiroq, [parts(D.Chiroq)]); place(inst.Oriq, [parts(D.Oriq)]);
   // Parkovka: mashinalar faqat chiziqlar ichida, yetishmagan chiziqlar qo'shiladi
@@ -60,7 +65,7 @@ export async function buildSite(scene) {
   return {
     parked, detail: 1, // sekin videokartada kamayadi: qalin barglar faqat yaqinda chiziladi
     update(dt, cam, night, hor) {
-      wt.value += dt; town.setNight(night); pool.opacity = 0.42 * night; pools.visible = night > 0.02; hillMat.color.copy(hor).multiplyScalar(0.8);
+      wt.value += dt; town.setNight(night); pool.opacity = 0.14 * night; pools.visible = night > 0.02; hillMat.color.copy(hor).multiplyScalar(0.8);
       for (const l of lod) { const d = cam.position.distanceTo(l.c) / this.detail, k = l.at.filter((q) => d >= q).length; l.sets.forEach((q, i) => q.forEach((m) => { m.visible = i === k; })); }
     },
   };

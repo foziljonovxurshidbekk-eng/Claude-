@@ -68,7 +68,7 @@ const FLATS = [
     furniture: [['tub', 1.05, 9.1, 0, 1.5], ['toilet', 0.59, 9.95, 90], ['basin', 0.5, 10.78, 90, 0.6], ['washer', 1.5, 10.86, 180], ['wardrobe', 5.4, 9.04, 0], ['chest', 3.2, 8.98, 0, 1.3], ['hanger', 7.3, 8.8, 0],
       ['kitchen', 0.57, 13.34, 90, 'BSCDF'], ['table', 2.73, 13.15, -90, 1.2, 2], ['bed', 4.28, 13.72, 90], ['night', 3.45, 12.58, 90], ['night', 3.45, 14.86, 90], ['wardrobe', 5.96, 11.6, -90], ['ficus', 5.75, 15.75, 0],
       ['tv', 9.33, 13.3, -90], ['rug', 8.1, 13.3, 90, 2.1], ['sofa', 6.88, 13.3, 90], ['bookcase', 9.4, 11.3, -90], ['arm2', 7.0, 15.45, 135], ['ficus', 9.15, 15.75, 0]] },
-  { id: 'A4', rooms: 1, total: 33.5, box: [9.8, 8.4, 5.2, 8],
+  { id: 'A4', rooms: 1, total: 33.5, box: [9.8, 8.4, 5.2, 8], hull: [9.4, 8.4, 6, 8], // hull: yon devorlari qo'shni bilan umumiy
     list: [room('Dahliz', 4, [3, 1.33], 'hall', [9.8, 8.73, 3, 1.33]), room('Yashash xonasi', 14.4, [3, 4.89], 'wood', [9.8, 10.06, 3, 4.89]), room('Hammom', 3.6, [2.08, 1.71], 'tile', [12.92, 8.73, 2.08, 1.59], [12.92, 10.32, 0.72, 0.46]), room('Oshxona', 8.4, [2.08, 4.05], 'tile', [12.92, 10.9, 2.08, 4.05])],
     balcony: { n: 'Lojiya', real: 6.2, area: 3.1, r: [9.8, 15.2, 5.2, 1.15], loggia: true },
     furniture: [['bed', 10.88, 12.75, 90, 1.5], ['night', 10.05, 13.82, 90], ['wardrobe', 10.11, 11.0, 90], ['tvwall', 12.73, 12.75, -90], ['arm2', 12.25, 14.4, -135], ['hanger', 10.6, 8.8, 0],
@@ -105,7 +105,7 @@ const SHOPS = [
   { id: 'D1', total: 102.2, box: [0, 1.2, 9.8, 14], pick: [0, 1.2, 6.15, 14],
     list: [sroom('Savdo zali', null, [5.75, 13.5], 'tile', [0.25, 0.25, 5.75, 6.48], [0.25, 6.73, 5.23, 0.59], [0.25, 7.32, 5.75, 6.43], [6, 0.25, 3.55, 5.23]), sroom('Hammom', null, [1.5, 1.67], 'tile', [6.4, 5.6, 1.5, 1.67])],
     furniture: [['counter', 4.6, 13, 180, 1.8], ['shelf', 1.9, 10.9, 90, 2.6], ['shelf', 3.8, 10.9, 90, 2.6], ['shelf', 1.9, 6.6, 90, 2.6], ['shelf', 3.8, 6.6, 90, 2.6], ['rack', 0.52, 4, 90, 3.4], ['shelf', 7.7, 3.3, 0, 2.6], ['shelf', 7.7, 5.0, 0, 2.6], ['toilet', 7.55, 8.05, 180], ['sink', 6.75, 8.15, 180]] },
-  { id: 'D2', total: 53.4, box: [6, 6.6, 9.2, 8.6], pick: [6.15, 8.6, 8.9, 6.6],
+  { id: 'D2', total: 53.4, box: [6, 6.6, 9.2, 8.6], hull: [6, 6.6, 9.4, 8.6], pick: [6.15, 8.6, 8.9, 6.6],
     list: [sroom('Savdo zali', 53.4, [8.67, 6.22], 'tile', [6.33, 7.53, 8.67, 6.22]), sroom('Hammom', null, [1.53, 1.67], 'tile', [8.02, 5.6, 1.53, 1.67])],
     furniture: [['counter', 14.3, 11.6, -90, 2], ['shelf', 8, 11.7, 90, 2.6], ['shelf', 9.9, 11.7, 90, 2.6], ['shelf', 11.8, 11.7, 90, 2.6], ['rack', 12.2, 9.03, 0, 4], ['toilet', 8.35, 7.4, 90], ['sink', 9.25, 7.1, 0]] },
   { id: 'D3', total: 124.9, box: [15, 1.2, 9.8, 14],
@@ -135,7 +135,7 @@ const clip = ([x, z, w, d], [a, b, c, e]) => { const x1 = Math.max(x, a), z1 = M
 function cut(u, kind, walls, opens) {
   const parts = u.list.flatMap((q) => q.parts), touch = (r) => parts.some((p) => near(r, p)), [bx, bz, bw, bd] = u.box;
   const sh = ([x, z, w, d]) => [r3(x - bx), r3(z - bz), w, d], ok = (r) => r[2] > 0.01 && r[3] > 0.01;
-  const inBox = (rs) => rs.filter(touch).map((r) => clip(r, u.box)).filter(ok).map(sh);
+  const inBox = (rs) => rs.filter(touch).map((r) => clip(r, u.hull ?? u.box)).filter(ok).map(sh);
   return {
     id: u.id, kind, rooms: u.rooms ?? 0, total: u.total, title: kind === 'shop' ? "Do'kon" : `${u.rooms} xonali`, w: bw, d: bd, x: bx, z: bz,
     list: u.list.map((q) => ({ ...q, parts: q.parts.map(sh) })), walls: inBox(walls), cols: inBox(COL), opens: opens.filter((o) => touch(o.r)).map((o) => ({ ...o, r: sh(o.r) })),

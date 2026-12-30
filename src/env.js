@@ -4,26 +4,26 @@ import { M, setRoomNight } from './kit.js';
 import { lampShade } from './furniture.js';
 import { lampMat } from './site.js';
 import { snowU } from './nature.js';
+import { setLamps } from './light.js';
 import { townMats } from './town.js';
 
 export const TIMES = {
-  morning: { label: 'Tong', az: 100, el: 17, sun: '#ffd2a0', i: 4.2, top: '#5f8fbd', hor: '#ecd9c4', amb: 0.6, night: 0, exp: 1.16 },
-  day: { label: 'Kun', az: 145, el: 52, sun: '#fff3e2', i: 4.9, top: '#3f76b0', hor: '#c3d6e4', amb: 0.62, night: 0, exp: 1.04 },
-  evening: { label: 'Oqshom', az: 240, el: 15, sun: '#ffcda3', i: 4.0, top: '#5a6da3', hor: '#e6c8b4', amb: 0.95, night: 0.5, exp: 1.45 },
-  night: { label: 'Tun', az: 210, el: 42, sun: '#9db8e8', i: 0.8, top: '#070c18', hor: '#1c2638', amb: 1.1, night: 1, exp: 1.5 },
+  morning: { label: 'Tong', az: 100, el: 17, sun: '#ffd2a0', i: 4.4, top: '#4a7db5', hor: '#e6cdb0', amb: 0.95, night: 0, exp: 1.12 },
+  day: { label: 'Kun', az: 146, el: 44, sun: '#fff5e6', i: 5.4, top: '#2f68a8', hor: '#b9cfe0', amb: 0.8, night: 0, exp: 1 },
+  evening: { label: 'Oqshom', az: 240, el: 15, sun: '#ffcda3', i: 3.8, top: '#43568c', hor: '#dcae8c', amb: 0.9, night: 0.5, exp: 1.6 },
+  night: { label: 'Tun', az: 210, el: 42, sun: '#9db8e8', i: 0.24, top: '#0b1324', hor: '#2a3750', amb: 1.6, night: 1, exp: 1.6 },
 };
 export const WEATHER = {
   clear: { label: 'Ochiq', cloud: 0.32, dim: 1, fog: 0.00058, grey: 0, rain: 0, snow: 0 },
-  cloudy: { label: 'Bulutli', cloud: 0.8, dim: 0.3, fog: 0.002, grey: 0.6, rain: 0, snow: 0 },
-  rain: { label: "Yomg'ir", cloud: 1, dim: 0.2, fog: 0.003, grey: 0.85, rain: 1, snow: 0 },
-  snow: { label: 'Qor', cloud: 0.85, dim: 0.55, fog: 0.0022, grey: 0.6, rain: 0, snow: 1 },
+  cloudy: { label: 'Bulutli', cloud: 0.8, dim: 0.08, fog: 0.002, grey: 0.6, rain: 0, snow: 0 },
+  rain: { label: "Yomg'ir", cloud: 1, dim: 0.02, fog: 0.003, grey: 0.85, rain: 1, snow: 0 },
+  snow: { label: 'Qor', cloud: 0.85, dim: 0.08, fog: 0.0022, grey: 0.6, rain: 0, snow: 1 },
 };
 const C = (h) => new T.Color(h);
 const mix = (a, b, k) => a + (b - a) * k;
 
 export function buildEnv(scene, renderer) {
   const sun = new T.DirectionalLight('#fff', 3); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
-  const hemi = new T.HemisphereLight('#fff', '#8a8272', 0.6); scene.add(hemi);
   scene.fog = new T.FogExp2('#cfe2ee', 0.0015);
   const uni = { top: { value: C('#3b7dc2') }, hor: { value: C('#cfe2ee') }, sunC: { value: C('#fff') }, dir: { value: new T.Vector3(0, 1, 0) }, cloud: { value: 0.3 }, night: { value: 0 }, t: { value: 0 } };
   const dome = new T.Mesh(new T.SphereGeometry(2300, 48, 24), new T.ShaderMaterial({
@@ -69,23 +69,23 @@ export function buildEnv(scene, renderer) {
 
   const calc = (time, wx) => {
     const a = TIMES[time], w = WEATHER[wx], g = C(time === 'night' ? '#1a2130' : time === 'evening' ? '#8d8a90' : '#aab4bb');
-    return { az: a.az, el: a.el, i: a.i * w.dim, amb: a.amb * (1 + (a.night > 0.9 ? 0.5 : 1.7) * w.grey + w.snow * 0.3), night: Math.max(a.night, w.rain * 0.3), dark: a.night, exp: a.exp, cloud: w.cloud, fog: w.fog, rain: w.rain, snow: w.snow, sun: C(a.sun), top: C(a.top).lerp(g, w.grey), hor: C(a.hor).lerp(g.clone().multiplyScalar(1.12), w.grey) };
+    return { az: a.az, el: a.el, i: a.i * w.dim, amb: a.amb * (1 + (a.night > 0.9 ? 0.4 : 1.5) * w.grey), night: Math.max(a.night, w.rain * 0.3), dark: a.night, exp: a.exp, cloud: w.cloud, fog: w.fog, rain: w.rain, snow: w.snow, sun: C(a.sun), top: C(a.top).lerp(g, w.grey), hor: C(a.hor).lerp(g.clone().multiplyScalar(1.12), w.grey) };
   };
   let time = 'day', wx = 'clear', cur = calc(time, wx), from = cur, k = 1, night = 0, clock = 0, frame = 0;
   const focus = { c: new T.Vector3(), r: 95 }, goal = { c: new T.Vector3(), r: 95 };
 
   function apply() {
     const az = T.MathUtils.degToRad(cur.az), el = T.MathUtils.degToRad(cur.el); uni.dir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
-    sun.color.copy(cur.sun); sun.intensity = cur.i; hemi.color.copy(cur.hor).lerp(cur.top, 0.12).lerp(C('#fff6ea'), 0.62); hemi.intensity = cur.amb;
+    sun.color.copy(cur.sun); sun.intensity = cur.i; scene.environmentIntensity = cur.amb; // to'ldiruvchi chiroq yo'q: faqat quyosh va osmon
     uni.top.value.copy(cur.top); uni.hor.value.copy(cur.hor); uni.sunC.value.copy(cur.sun).multiplyScalar(Math.min(1, cur.i / 3)); uni.cloud.value = cur.cloud; uni.night.value = cur.dark;
     scene.fog.color.copy(cur.hor); scene.fog.density = cur.fog; renderer.toneMappingExposure = cur.exp; night = cur.night;
-    setRoomNight(Math.max(0.3 * (1 - night), night)); lampShade.emissiveIntensity = 2.2 * night; lampMat.emissiveIntensity = 3.5 * night;
+    setRoomNight(Math.max(0.06, night)); lampShade.emissiveIntensity = 2.2 * night; lampMat.emissiveIntensity = 6 * night; setLamps(night);
     for (const q of snowy) q.m.color.copy(q.c).lerp(white, q.k * cur.snow).multiplyScalar(q.m === M.paving || q.m === M.asphalt ? 1 - 0.3 * cur.rain : 1);
     snowU.value = cur.snow; townMats[0].vertexColors !== cur.snow <= 0.5 && ((townMats[0].vertexColors = cur.snow <= 0.5), (townMats[0].needsUpdate = true));
     M.asphalt.roughness = 0.95 - 0.6 * cur.rain; M.paving.roughness = 0.85 - 0.5 * cur.rain;
-    ground.material.color.copy(cur.hor).multiplyScalar(0.45);
+    ground.material.color.copy(cur.sun).multiplyScalar(0.2 * (cur.i * Math.sin(el)) / Math.PI).add(C('#000').copy(cur.hor).multiplyScalar(0.1));
   }
-  function bake() { dome2.material = dome.material; const old = rt; const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; rt = pm.fromScene(envScene, 0, 1, 3000); renderer.toneMapping = tm; scene.environment = rt.texture; scene.environmentIntensity = 0.62; old?.dispose(); }
+  function bake() { dome2.material = dome.material; const old = rt; const tm = renderer.toneMapping, sc = uni.sunC.value.clone(); const top = uni.top.value.clone(); uni.sunC.value.setScalar(0); uni.top.value.lerp(C('#000').setScalar(top.r * 0.3 + top.g * 0.5 + top.b * 0.2), cur.dark > 0.9 ? 0.2 : 0.5); /* quyosh nuri faqat soya tashlaydigan manbadan keladi */ renderer.toneMapping = T.NoToneMapping; rt = pm.fromScene(envScene, 0, 1, 3000); renderer.toneMapping = tm; uni.sunC.value.copy(sc); uni.top.value.copy(top); scene.environment = rt.texture;  old?.dispose(); }
   apply(); bake();
 
   return {

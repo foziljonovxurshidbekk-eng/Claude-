@@ -18,7 +18,7 @@ function windowMat(side) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWin; uniform float uN;')
       .replace('#include <emissivemap_fragment>', `vec3 pic = texture2D(emissiveMap, vEmissiveMapUv).rgb; float on = step(vWin, .46);
         vec3 warm = mix(vec3(1.25, .82, .46), vec3(1.15, .98, .78), fract(vWin * 7.));
-        totalEmissiveRadiance = pic * mix(vec3(.5), warm * on * (1.1 + vWin) + .01, uN);`);
+        totalEmissiveRadiance = pic * mix(vec3(.2), warm * on * (1.1 + vWin) + .01, uN);`);
   };
   m.customProgramCacheKey = () => 'oyna'; return m;
 }
@@ -29,7 +29,7 @@ function goodsMat() {
 const MAT = () => ({
   oq_fasad: baked('oq_fasad', 8), terrakota: baked('terrakota', 8), tosh: baked('tosh', 8), kulrang_panel: baked('kulrang_panel', 4), yon_panel: baked('yon_panel', 4), balkon_yogoch: baked('balkon_yogoch', 4), fin: baked('fin', 2), tom: baked('tom', 8), bordyur: baked('bordyur', 4),
   chok: flat('chok'), rom_oq_pvx: flat('rom_oq_pvx'), rom: flat('rom', { metalness: 0.3 }), panjara: flat('panjara', { metalness: 0.4 }), tutqich: flat('tutqich', { metalness: 0.9 }), harf_qora: flat('harf_qora'),
-  dokon_devor: lit(flat('dokon_devor'), 0.03, 0.8), dokon_pol: lit(flat('dokon_pol'), 0.02, 0.5), javon: lit(flat('javon'), 0.03, 0.7), mahsulot: goodsMat(), dokon_chiroq: lit(S({ color: '#fff', emissive: '#fff2dc' }), 0.8, 3), harf_oq: lit(S({ color: '#fff', emissive: '#ffffff', roughness: 0.4 }), 0.35, 1.7),
+  dokon_devor: lit(flat('dokon_devor'), 0.03, 0.8), dokon_pol: lit(flat('dokon_pol'), 0.02, 0.5), javon: lit(flat('javon'), 0.03, 0.7), mahsulot: goodsMat(), dokon_chiroq: lit(S({ color: '#fff', emissive: '#fff2dc' }), 0.5, 3), harf_oq: lit(S({ color: '#fff', emissive: '#ffffff', roughness: 0.4 }), 0.04, 1.7),
   vitrina_shisha: S({ color: '#8fa3a8', roughness: 0.03, metalness: 0, transparent: true, opacity: 0.16, envMapIntensity: 2.2, depthWrite: false }),
 });
 const AO = [1578, 645, 1350, 25.06, 19.7]; // soya xaritasi: hovli tomoni tepada, ko'cha tomoni pastda

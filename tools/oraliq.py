@@ -18,6 +18,8 @@ def main(src, out):
             for c in np.unique(lab[t[:, 0]]):
                 q2 = lab == c; lo, hi = v[q2].min(0), v[q2].max(0); row = lo[2] > 39 and hi[2] < 45.5
                 if row or hi[0] - lo[0] < 6 and lo[2] > -20 and any(lo[0] < b and hi[0] > a - .9 for a, b in J): keep &= lab[t[:, 0]] != c  # kanal qatori parking.js da qayta chiziladi
+        if k.startswith('yolak'): keep &= ~(v[t][:, :, 2] < -29.9).all(1)      # tor yo'l va uning chizig'i: o'rniga src/road.js
+        if k.startswith('chiziq'): keep &= ~(v[t][:, :, 2] < -20).all(1)
         if k.startswith(('maysa', 'bordyur')):
             key = np.unique(v.round(3), axis=0, return_inverse=True)[1].ravel(); lab = comps(key.max() + 1, key[t])[key]
             for c in np.unique(lab[t[:, 0]]):
