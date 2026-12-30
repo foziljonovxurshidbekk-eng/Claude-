@@ -15,8 +15,8 @@ export const BLOCKS = [
 ];
 
 export const STATUS = {
-  free: { label: "Bo'sh", color: '#14845e' },
-  hold: { label: 'Bron', color: '#3f74c4' },
+  free: { label: "Bo'sh", color: '#1fa27a' },
+  hold: { label: 'Bron', color: '#d9982b' },
   sold: { label: 'Sotilgan', color: '#8b929c' },
 };
 

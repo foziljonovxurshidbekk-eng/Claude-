@@ -1,4 +1,5 @@
-import '@fontsource-variable/sofia-sans-semi-condensed';
+import '@fontsource/tenor-sans';
+import '@fontsource-variable/wix-madefor-display';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BLOCK } from './plans.js';
@@ -49,10 +50,13 @@ function flyTo(target, radius, phi, theta, dur = 2.4) {
   controls.enabled = false; controls.autoRotate = false;
 }
 const rad = T.MathUtils.degToRad;
-function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.setViewOffset(innerWidth, innerHeight, 0, STRIP / 2, innerWidth, innerHeight); }
+const shift = () => camera.setViewOffset(innerWidth, innerHeight, dockNow / 2, STRIP / 2, innerWidth, innerHeight);
+function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; shift(); }
 // Xonadon atrofida yozuvlar uchun, pastda esa qator uchun joy qoldiriladi
-const STRIP = 76;
-const fit = (w, d) => { const t = Math.tan(rad(camera.fov / 2)), half = Math.hypot(w, d) / 2 / t, side = innerWidth > 900 ? 210 : 120; return Math.max(half * (innerHeight / (innerHeight - STRIP - 50)) * 0.9, (half * innerHeight) / Math.max(200, innerWidth - side * 2)); };
+const STRIP = 56; // sahna shu balandlikning yarmicha tepaga suriladi
+const DOCK = 392; let dockNow = 0; // ma'lumot ustuni ochilsa sahna chapga suriladi
+const dockW = () => (ui.dock() && innerWidth > 900 ? DOCK : 0);
+const fit = (w, d) => { const t = Math.tan(rad(camera.fov / 2)), half = Math.hypot(w, d) / 2 / t, side = innerWidth > 900 ? 215 : 110; return Math.max(half * (innerHeight / (innerHeight - 190)) * 0.9, (half * innerHeight) / Math.max(200, innerWidth - dockW() - side * 2 + (dockW() ? 30 : 0))); };
 
 function clearOpen() { open.forEach((o) => dispose(o.group)); open = []; labels.forEach((l) => { l.el.remove(); l.lead?.forEach((e) => e.remove()); }); labels = []; }
 const svgEl = (n, c) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); e.setAttribute('class', c); document.getElementById('leads').append(e); return e; };
@@ -128,20 +132,27 @@ function applyToggles() {
   document.getElementById('labels').className = state.view === 'unit' ? (state.dims ? 'dims' : '') : '';
 }
 
+/** Ma'lumot ustuni ochilib-yopilganda xonadon qolgan joyga sig'adigan masofaga keladi. */
+function refit() {
+  if (fly || (state.view !== 'unit' && state.view !== 'floor')) return;
+  sph.setFromVector3(v3.copy(camera.position).sub(controls.target)); const p = state.unit?.plan;
+  flyTo(controls.target.clone(), p ? fit(p.w + (p.w < 9 ? 2.5 : 0.6), p.d + 0.6) : fit(BLOCK.w, BLOCK.d), sph.phi, sph.theta, 0.9);
+}
 const app = {
+  refit,
   state, units, env, matches, go,
   home: () => go('site'), openBlock: (id) => go('block', { block: id }), openFloor: (block, floor) => go('floor', { block, floor }),
   openUnit: (u) => go('unit', { block: u.block, floor: u.floor, unit: u }),
   toggle(k) { state[k] = !state[k]; applyToggles(); if (k === 'statuses') refreshMarks(); ui.render(); },
   setFilter(p) { Object.assign(state.filter, p); if (state.view === 'floor' || state.view === 'unit') go(state.block ? 'block' : 'site', { block: state.block }); refreshMarks(); ui.render(); },
-  setEnv(t, w) { env.set(t, w); dimMat.color.set(env.time === 'night' ? '#ffc917' : '#1b2023'); ui.render(); },
+  setEnv(t, w) { env.set(t, w); dimMat.color.set(env.time === 'night' ? '#ffffff' : '#1d2226'); ui.render(); },
 };
 const ui = mountUI(app);
 
 // --- sichqoncha va sensor
 const ray = new T.Raycaster(), ptr = new T.Vector2(); let down = null;
 function hit(e) { ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera); const h = ray.intersectObjects(pickers.filter((m) => { const u = m.userData.unit; return !((state.view === 'floor' || state.view === 'unit') && (u.block !== state.block || u.floor !== state.floor)); }))[0]; return h?.object.userData.unit ?? null; }
-canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, woke: ui.wasQuiet() && e.pointerType !== 'mouse' }; ui.closePanel(); });
+canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, woke: ui.wasQuiet() && e.pointerType !== 'mouse' }; ui.closeSky(); });
 canvas.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse' || e.buttons || fly || state.view === 'unit') return;
   const u = hit(e); canvas.style.cursor = u ? 'pointer' : 'grab'; hover.visible = !!u; if (u) { wrapUnit(hover, u); hover.position.y += 0.02; if (state.view === 'floor') { hover.scale.y = 2.5; hover.position.y -= 0.35; } }
@@ -149,7 +160,7 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerup', (e) => { if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || fly || down.woke) { down = null; return; } down = null; const u = hit(e); if (u && state.view !== 'unit') app.openUnit(u); });
 canvas.addEventListener('pointerleave', () => { hover.visible = false; });
 for (const ev of ['pointerdown', 'wheel', 'keydown', 'touchstart']) addEventListener(ev, () => { idle = 0; }, { passive: true });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('drawing').open && !ui.closePanel()) ui.back(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('drawing').open && !ui.closeAny()) ui.back(); });
 addEventListener('resize', resize);
 
 // --- kadr
@@ -157,7 +168,7 @@ const m3 = new T.Vector3();
 const project = (v, o) => { m3.copy(v); o.localToWorld(m3); m3.project(camera); return { x: ((m3.x + 1) / 2) * innerWidth, y: ((1 - m3.y) / 2) * innerHeight }; };
 /** Nomlar xonaning ustida emas, planirovkadan tashqarida turadi va chiziq bilan xonaga ulanadi. */
 function drawLabels(dt) {
-  const off = (fly && fly.t / fly.dur < 0.8) || (holder && !holder.visible), leads = [];
+  const off = (fly && fly.dur > 1 && fly.t / fly.dur < 0.8) || (holder && !holder.visible), leads = [];
   for (const l of labels) {
     l.p = project(l.pos, l.parent);
     if (l.lead) { leads.push(l); continue; }
@@ -169,11 +180,11 @@ function drawLabels(dt) {
   const mid = (x0 + x1) / 2, hide = off || (state.view === 'unit' && (!state.names || state.dims));
   for (const l of leads) { l.w ??= l.el.offsetWidth; l.h ??= l.el.offsetHeight; if (l.side === undefined || Math.abs(l.p.x - mid) > 26) l.side = l.p.x < mid ? -1 : 1; }
   for (const side of [-1, 1]) {
-    const col = leads.filter((l) => l.side === side).sort((a, b) => a.p.y - b.p.y); let y = 40;
+    const col = leads.filter((l) => l.side === side).sort((a, b) => a.p.y - b.p.y); let y = 100;
     for (const l of col) { l.ty = Math.max(y, l.p.y); y = l.ty + l.h + 12; }
-    let max = innerHeight - STRIP - 40; for (const l of [...col].reverse()) { l.ty = Math.min(l.ty, max); max = l.ty - l.h - 12; }
+    let max = innerHeight - 175; for (const l of [...col].reverse()) { l.ty = Math.min(l.ty, max); max = l.ty - l.h - 12; }
     for (const l of col) {
-      const tx = side < 0 ? Math.max(76 + l.w, x0 - 34) : Math.min(innerWidth - 14 - l.w, x1 + 34), k = l.x === undefined || off ? 1 : Math.min(1, dt * 5);
+      const tx = side < 0 ? Math.max(28 + l.w, x0 - 34) : Math.min(innerWidth - dockNow - (ui.dock() ? 24 : 132) - l.w, x1 + 34), k = l.x === undefined || off ? 1 : Math.min(1, dt * 5);
       l.x = l.x === undefined ? tx : l.x + (tx - l.x) * k; l.y = l.y === undefined ? l.ty : l.y + (l.ty - l.y) * k;
       l.el.style.opacity = hide ? 0 : 1; l.el.style.transform = `translate(${l.x - (side < 0 ? l.w : 0)}px,${l.y - l.h / 2}px)`;
       const d = `M${l.x} ${l.y}h${side < 0 ? 16 : -16}L${l.p.x} ${l.p.y}`; l.lead[0].setAttribute('d', d); l.lead[1].setAttribute('d', d);
@@ -195,6 +206,7 @@ function step(dt) {
     if (idle > IDLE * 2 && state.view !== 'site') { document.getElementById('drawing').close(); app.home(); }
   }
   updateCut(dt);
+  const dk = dockW(); if (Math.abs(dk - dockNow) > 0.3) { dockNow += (dk - dockNow) * Math.min(1, dt * 5); shift(); }
   life.outdoor = env.outdoor; life.setNight(env.night); site.lights.forEach((l) => { l.intensity = 60 * env.night; });
   life.update(dt); env.update(dt, camera, state.view === 'site' || state.view === 'block');
   camera.updateMatrixWorld(); drawLabels(dt); renderer.render(scene, camera);

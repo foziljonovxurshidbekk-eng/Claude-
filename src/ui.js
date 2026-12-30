@@ -1,7 +1,31 @@
 import { BLOCKS, PROJECT, STATUS } from './data.js';
 import { TIMES, WEATHER } from './env.js';
 import { drawingSVG } from './drawing.js';
+import { netRooms } from './plans.js';
+import i_back from 'lucide-static/icons/arrow-left.svg?raw';
+import i_prev from 'lucide-static/icons/chevron-left.svg?raw';
+import i_next from 'lucide-static/icons/chevron-right.svg?raw';
+import i_list from 'lucide-static/icons/layout-grid.svg?raw';
+import i_full from 'lucide-static/icons/maximize.svg?raw';
+import i_unfull from 'lucide-static/icons/minimize.svg?raw';
+import i_x from 'lucide-static/icons/x.svg?raw';
+import i_furniture from 'lucide-static/icons/armchair.svg?raw';
+import i_names from 'lucide-static/icons/tag.svg?raw';
+import i_dims from 'lucide-static/icons/ruler.svg?raw';
+import i_rotate from 'lucide-static/icons/rotate-3d.svg?raw';
+import i_drawing from 'lucide-static/icons/drafting-compass.svg?raw';
+import i_info from 'lucide-static/icons/panel-right-open.svg?raw';
+import i_morning from 'lucide-static/icons/sunrise.svg?raw';
+import i_day from 'lucide-static/icons/sun.svg?raw';
+import i_evening from 'lucide-static/icons/sunset.svg?raw';
+import i_night from 'lucide-static/icons/moon.svg?raw';
+import i_clear from 'lucide-static/icons/sun.svg?raw';
+import i_cloudy from 'lucide-static/icons/cloud.svg?raw';
+import i_rain from 'lucide-static/icons/cloud-rain.svg?raw';
+import i_snow from 'lucide-static/icons/snowflake.svg?raw';
 
+
+const I = Object.fromEntries(Object.entries({ back: i_back, prev: i_prev, next: i_next, list: i_list, full: i_full, unfull: i_unfull, x: i_x, furniture: i_furniture, names: i_names, dims: i_dims, rotate: i_rotate, drawing: i_drawing, info: i_info, morning: i_morning, day: i_day, evening: i_evening, night: i_night, clear: i_clear, cloudy: i_cloudy, rain: i_rain, snow: i_snow }).map(([k, v]) => [k, v.replace(/<!--[\s\S]*?-->/, '').replace('stroke-width="2"', 'stroke-width="1.5" aria-hidden="true"')]));
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /** Oʻzbek lotin imlosi: oʻ, gʻ va tutuq belgisi toʻgʻri harf bilan. */
@@ -20,58 +44,61 @@ export function mountUI(app) {
     else if (s.view === 'block') app.home();
   };
 
-  let panel = null; // 'list' | 'env' — faqat so'ralganda, bir vaqtda bittasi
-  const closePanel = () => { if (!panel) return false; panel = null; render(); return true; };
-  const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-  const I = { back: 'M15 5l-7 7 7 7', prev: 'M14 7l-5 5 5 5', next: 'M10 7l5 5-5 5', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', unfull: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' };
+  let dock = null, sky = false; // dock: 'info' | 'list' — o'ngdagi ustun; sky — kun vaqti va ob-havo
+  const setDock = (v) => { const was = !!dock; dock = v; render(); if (was !== !!dock) app.refit(); };
+  const closeSky = () => { if (!sky) return false; sky = false; render(); return true; };
+  const closeAny = () => { if (closeSky()) return true; if (dock) { setDock(null); return true; } return false; };
+  const round = (act, ic, label, on = null) => btn(act, `<i>${ic}</i><span>${label}</span>`, on, 'class="round"');
+  const only = (act, ic, label, on = null) => btn(act, `<i>${ic}</i>`, on, `class="round" aria-label="${label}" title="${label}"`);
+  const status = (u) => `<em class="${u.status}">${STATUS[u.status].label}</em>`;
 
-  // Kichik bosh reja: bloklar haqiqiy joylashuvida, ustiga bosib tanlanadi
-  const sitePlan = (act, sel) => `<svg class="plan" viewBox="-54 -40 108 80" role="group" aria-label="Bloklar rejasi">${BLOCKS.map((b) => `<g data-a="${act}:${b.id}" role="button" tabindex="0" aria-pressed="${sel === b.id}" aria-label="${b.id}-blok"><rect class="hit" x="${b.x - 18}" y="${b.z < 0 ? -40 : 0}" width="36" height="40"/><rect x="${b.x - 14}" y="${b.z * 0.62 - 9}" width="28" height="18"/><text x="${b.x}" y="${b.z * 0.62 + 5}">${b.id}</text></g>`).join('')}</svg>`;
-
-  const lift = $('lift'); lift.innerHTML = `<i></i>${Array.from({ length: PROJECT.floors }, (_, i) => `<button type="button" data-f="${PROJECT.floors - i}" aria-label="${PROJECT.floors - i}-qavat">${PROJECT.floors - i}</button>`).join('')}`;
-  lift.addEventListener('click', (e) => { const f = e.target.dataset.f; if (f) app.openFloor(s.block, +f); });
+  const floors = $('floors'); floors.innerHTML = Array.from({ length: PROJECT.floors }, (_, i) => `<button type="button" data-f="${PROJECT.floors - i}" aria-label="${PROJECT.floors - i}-qavat">${PROJECT.floors - i}</button>`).join('');
+  floors.addEventListener('click', (e) => { const f = e.target.closest('button')?.dataset.f; if (f) app.openFloor(s.block, +f); });
 
   function render() {
     if (s.block !== seen) { seen = s.block; if (seen) shown = seen; }
-    const u = s.unit, f = s.filter;
-    document.body.classList.toggle('dark', env.time === 'night');
+    const u = s.unit, f = s.filter; if (dock === 'info' && !u) dock = null;
+    document.body.classList.toggle('dark', env.time === 'night'); document.body.classList.toggle('docked', !!dock);
 
-    // Lift: kabina tanlangan qavatga yuradi
-    lift.hidden = !s.block; lift.style.setProperty('--at', PROJECT.floors - (s.floor ?? 0)); lift.classList.toggle('on', !!s.floor);
-    lift.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.f === s.floor));
+    const path = [btn('home', esc(PROJECT.name), null)];
+    if (s.block) path.push(btn(`block:${s.block}`, `${s.block}-blok`, null));
+    if (s.floor) path.push(btn(`floor:${s.block}:${s.floor}`, `${s.floor}-qavat`, null));
+    $('top').innerHTML = uz(`${s.view === 'site' ? '' : only('back', I.back, 'Orqaga')}<nav aria-label="Joylashuv">${path.join('')}</nav>
+      <div>${only('dock:list', I.list, 'Xonadonlar', dock === 'list')}${only('sky', env.weather === 'clear' ? I[env.time] : I[env.weather], 'Kun vaqti va ob-havo', sky)}${document.fullscreenEnabled ? only('full', document.fullscreenElement ? I.unfull : I.full, "To'liq ekran") : ''}</div>`);
 
-    let main;
+    floors.hidden = !s.block; floors.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.f === s.floor));
+
+    let head, facts, tools;
     if (u) {
-      const list = units.filter((q) => q.block === u.block && q.floor === u.floor), i = list.indexOf(u), at = (d) => list[(i + d + list.length) % list.length].id;
-      main = `<div class="who">${btn(`unit:${at(-1)}`, icon(I.prev), null, 'aria-label="Oldingi xonadon"')}<div><h1>${esc(uName(u))}</h1><p>${u.block}-blok, ${u.floor}-qavat${u.rooms ? `, ${u.rooms} xonali` : ''}</p></div>${btn(`unit:${at(1)}`, icon(I.next), null, 'aria-label="Keyingi xonadon"')}</div>
-        <div class="num"><b>${u.area.toFixed(1)} m²</b><p class="${u.status}">${STATUS[u.status].label}</p></div>
-        <div class="num"><b>${money(u.price)} so'm</b><p>${PROJECT.demo ? 'Shartli narx' : ''}<span class="per">${PROJECT.demo ? ', ' : ''}1 m² ${money(Math.round(u.price / u.area / 1000) * 1000)}</span></p></div>`;
+      head = `<h1>${esc(uName(u))}</h1><p>${u.rooms ? `<span>${u.rooms} xonali</span>` : ''}${status(u)}</p>`;
+      facts = `<div><b>${u.area.toFixed(1)} m²</b><p>umumiy maydon</p></div><div><b>${money(u.price)} so'm</b><p>${PROJECT.demo ? 'shartli narx' : 'narxi'}</p></div>`;
+      tools = round('t:furniture', I.furniture, 'Mebel', s.furniture) + round('t:names', I.names, 'Nomlar', s.names) + round('t:dims', I.dims, "O'lcham", s.dims) + round('t:rotate', I.rotate, 'Aylanish', s.rotate) + round('drawing', I.drawing, 'Chizma') + round('dock:info', I.info, 'Batafsil', dock === 'info');
     } else {
       const mine = units.filter((q) => (!s.block || q.block === s.block) && (!s.floor || q.floor === s.floor)), free = mine.filter((q) => q.status === 'free').length;
-      main = `<div class="who"><div><h1>${s.block ? `${s.block}-blok${s.floor ? `, ${s.floor}-qavat` : ''}` : esc(PROJECT.name)}</h1><p>${s.floor ? 'Xonadonni ustiga bosib oching' : s.block ? 'Qavatni chapdan tanlang' : 'Rejadan blokni tanlang'}</p></div></div>
-        <div class="num"><b>${free} ta bo'sh</b><p>jami ${mine.length} ta${PROJECT.demo ? ", namuna ma'lumot" : ''}</p></div>`;
+      head = `<h1>${s.floor ? `${s.floor}-qavat` : s.block ? `${s.block}-blok` : esc(PROJECT.name)}</h1><p>${s.floor ? 'Xonadonni tanlang' : s.block ? 'Qavat yoki xonadonni tanlang' : 'Blok yoki xonadonni tanlang'}</p>`;
+      facts = `<div><b>${free} ta bo'sh</b><p>jami ${mine.length} ta${PROJECT.demo ? ", namuna ma'lumot" : ''}</p></div>`;
+      tools = BLOCKS.map((b) => btn(`block:${b.id}`, `<i>${b.id}</i><span>blok</span>`, s.block === b.id, 'class="round num"')).join('');
     }
-    const tools = [];
-    if (u) tools.push(btn('t:furniture', 'Mebel', s.furniture), btn('t:names', 'Nomlar', s.names), btn('t:dims', "O'lchamlar", s.dims), btn('t:rotate', 'Aylanish', s.rotate), btn('drawing', 'Chizma', null));
-    tools.push(btn('panel:list', 'Xonadonlar', panel === 'list'), btn('panel:env', 'Muhit', panel === 'env'));
-    if (document.fullscreenEnabled) tools.push(btn('full', icon(document.fullscreenElement ? I.unfull : I.full), null, `aria-label="To'liq ekran"`));
-    $('strip').innerHTML = uz(`${s.view === 'site' ? '' : btn('back', icon(I.back), null, 'class="back" aria-label="Orqaga"')}${sitePlan('block', s.block)}${main}<div class="tools">${tools.join('')}</div>`);
+    $('foot').innerHTML = uz(`<div class="head">${head}</div><div class="facts">${facts}</div><div class="tools">${tools}</div>`);
 
-    const box = $('panel'); box.hidden = !panel; box.className = panel ?? '';
-    if (panel === 'list') {
+    const S = $('sky'); S.hidden = !sky;
+    if (sky) S.innerHTML = uz(`<div role="group" aria-label="Kun vaqti">${Object.entries(TIMES).map(([k, v]) => round(`time:${k}`, I[k], v.label, env.time === k)).join('')}</div><div role="group" aria-label="Ob-havo">${Object.entries(WEATHER).map(([k, v]) => round(`wx:${k}`, I[k], v.label, env.weather === k)).join('')}</div>`);
+
+    const D = $('dock'); D.hidden = !dock;
+    if (dock === 'info') {
+      const list = units.filter((q) => q.block === u.block && q.floor === u.floor), i = list.indexOf(u), at = (d) => list[(i + d + list.length) % list.length].id;
+      D.innerHTML = uz(`<header><div><h2>${esc(uName(u))}</h2><p>${u.block}-blok, ${u.floor}-qavat${u.rooms ? `, ${u.rooms} xonali` : ''}</p></div>${only('dock:info', I.x, 'Yopish')}</header>
+        <div class="area"><b>${u.area.toFixed(1)}</b> m²</div>
+        <p class="price">${money(u.price)} so'm</p><p>1 m² ${money(Math.round(u.price / u.area / 1000) * 1000)} so'm${PROJECT.demo ? ', shartli narx' : ''}</p><p>${status(u)}</p>
+        <table>${netRooms(u.plan).map((q) => `<tr><td>${esc(q.n)}<small>${q.w.toFixed(2)} × ${q.d.toFixed(2)} m</small></td><td>${q.area.toFixed(1)} m²</td></tr>`).join('')}${u.plan.balcony && u.floor > 1 ? `<tr><td>Balkon<small>${u.plan.balcony.w.toFixed(2)} × 1.35 m, umumiy maydonga kirmagan</small></td><td>${(u.plan.balcony.w * 1.35).toFixed(1)} m²</td></tr>` : ''}</table>
+        <div class="end">${only(`unit:${at(-1)}`, I.prev, 'Oldingi xonadon')}${btn('drawing', `${I.drawing}Chizmani ochish`, null, 'class="go"')}${only(`unit:${at(1)}`, I.next, 'Keyingi xonadon')}</div>`);
+    } else if (dock === 'list') {
       const mine = units.filter((q) => q.block === shown), rows = [];
-      for (let fl = PROJECT.floors; fl >= 1; fl--) {
-        const cells = mine.filter((q) => q.floor === fl).map((q) => `<button type="button" class="cell ${q.status}${app.matches(q) ? '' : ' off'}" data-a="unit:${q.id}" aria-pressed="${u === q}" aria-label="${esc(uName(q))}, ${q.area} m², ${esc(STATUS[q.status].label)}"><b>${q.kind === 'shop' ? "Do'kon" : `${q.rooms} xona`}</b>${q.area.toFixed(1)}</button>`).join('');
-        rows.push(`<div class="row"><span>${fl}</span>${cells}</div>`);
-      }
-      box.innerHTML = uz(`<header>${sitePlan('show', shown)}<div><h2>${shown}-blok</h2><p>${Object.entries(STATUS).map(([k, v]) => `<span class="${k}">${v.label}</span>`).join('')}</p></div></header>
-        <div class="chess">${rows.join('')}</div>
-        <div class="pick">${[[1, '1 xona'], [2, '2 xona'], [3, '3 xona'], [0, "Do'kon"]].map(([k, l]) => btn(`rooms:${k}`, l, f.rooms === k)).join('')}</div>
-        <div class="pick">${btn('free', "Faqat bo'sh", f.free)}${btn('t:statuses', 'Binoda rang bilan', s.statuses)}</div>
-        <p class="found">${units.filter(app.matches).length} ta xonadon va do'kon mos keladi</p>`);
-    } else if (panel === 'env') {
-      box.innerHTML = uz(`<div class="skies" role="group" aria-label="Kun vaqti">${Object.entries(TIMES).map(([k, v]) => btn(`time:${k}`, `<i style="background:linear-gradient(${v.top},${v.hor})"></i>${v.label}`, env.time === k)).join('')}</div>
-        <div class="pick" role="group" aria-label="Ob-havo">${Object.entries(WEATHER).map(([k, v]) => btn(`wx:${k}`, v.label, env.weather === k)).join('')}</div>`);
+      for (let fl = PROJECT.floors; fl >= 1; fl--) rows.push(`<div class="row"><span>${fl}</span>${mine.filter((q) => q.floor === fl).map((q) => `<button type="button" class="cell ${q.status}${app.matches(q) ? '' : ' off'}" data-a="unit:${q.id}" aria-pressed="${u === q}" aria-label="${esc(uName(q))}, ${q.kind === 'shop' ? '' : `${q.rooms} xona, `}${q.area} m², ${esc(STATUS[q.status].label)}"><b>${q.kind === 'shop' ? 'D' : q.rooms}</b>${Math.round(q.area)} m²</button>`).join('')}</div>`);
+      D.innerHTML = uz(`<header><div><h2>Xonadonlar</h2><p>${units.filter(app.matches).length} tasi mos keladi</p></div>${only('dock:list', I.x, 'Yopish')}</header>
+        <div class="tabs" role="group" aria-label="Blok">${BLOCKS.map((b) => btn(`show:${b.id}`, b.id, shown === b.id, `aria-label="${b.id}-blok"`)).join('')}</div>
+        <div class="chess">${rows.join('')}</div><p class="key"><em class="free">Bo'sh</em><em class="hold">Bron</em><em class="sold">Sotilgan</em></p>
+        <div class="chips" role="group" aria-label="Filtr">${[[1, '1 xona'], [2, '2 xona'], [3, '3 xona'], [0, "Do'kon"]].map(([k, l]) => btn(`rooms:${k}`, l, f.rooms === k)).join('')}${btn('free', "Faqat bo'sh", f.free)}${btn('t:statuses', "Binoda ko'rsatish", s.statuses)}</div>`);
     }
   }
 
@@ -79,7 +106,7 @@ export function mountUI(app) {
   let last = performance.now(), quiet = false, wasQuiet = false;
   const wake = (e) => { if (e.type === 'pointerdown') wasQuiet = quiet; last = performance.now(); if (quiet) { quiet = false; document.body.classList.remove('quiet'); } };
   for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(ev, wake, { passive: true, capture: true });
-  setInterval(() => { if (!quiet && !panel && !$('drawing').open && !document.querySelector('#strip :focus-visible, #lift :focus-visible') && performance.now() - last > 4000) { quiet = true; document.body.classList.add('quiet'); } }, 300);
+  setInterval(() => { if (!quiet && !dock && !sky && !$('drawing').open && !document.querySelector('#foot :focus-visible, #top :focus-visible, #floors :focus-visible') && performance.now() - last > 4000) { quiet = true; document.body.classList.add('quiet'); } }, 300);
   document.addEventListener('fullscreenchange', render);
 
   const dlg = $('drawing');
@@ -89,16 +116,15 @@ export function mountUI(app) {
   }
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
-  document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('g[data-a]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-a]'); if (!el) return; const [a, x, y] = el.dataset.a.split(':');
     ({
-      home: app.home, back, panel: () => { panel = panel === x ? null : x; render(); }, show: () => { shown = +x; render(); },
-      full: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch(() => {}), block: () => app.openBlock(+x), floor: () => app.openFloor(+x, +y), unit: () => { if (panel === 'list') panel = null; app.openUnit(units.find((u) => u.id === x)); },
+      home: app.home, back, dock: () => setDock(dock === x ? null : x), sky: () => { sky = !sky; render(); }, show: () => { shown = +x; render(); },
+      full: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch(() => {}), block: () => app.openBlock(+x), floor: () => app.openFloor(+x, +y), unit: () => { app.openUnit(units.find((u) => u.id === x)); },
       rooms: () => app.setFilter({ rooms: s.filter.rooms === +x ? null : +x }), free: () => app.setFilter({ free: !s.filter.free }), t: () => app.toggle(x),
       time: () => app.setEnv(x), wx: () => app.setEnv(null, x), drawing: showDrawing, close: () => dlg.close(), print: () => print(),
     })[a]();
     if (el.dataset.a && !el.isConnected) document.querySelector(`[data-a="${el.dataset.a}"]`)?.focus({ preventScroll: true });
   });
-  return { render, back, closePanel, wasQuiet: () => wasQuiet };
+  return { render, back, closeSky, closeAny, dock: () => dock, wasQuiet: () => wasQuiet };
 }

@@ -5,7 +5,7 @@ import { furnish } from './furniture.js';
 
 export const CUT = 2.4; // devorlar shu balandlikda qirqiladi
 
-export const dimMat = new T.LineBasicMaterial({ color: '#1b2023', depthTest: false, transparent: true });
+export const dimMat = new T.LineBasicMaterial({ color: '#1d2226', depthTest: false, transparent: true });
 
 export function interior(unit) {
   const { plan } = unit, slot = SLOTS[unit.slot], g = new T.Group(), b = new Batch();
