@@ -7,3 +7,4 @@
 - `src/building.js`: bino tashqarisi, Blender maketidan o'zgarishsiz (`src/maket/bino.json`, `tools/export_bino.py`; materiallar `src/tex`, `tools/bake_materials.py`). `src/interior.js`, `src/furniture.js`: qirqilgan xonadon va mebel.
 - `src/site.js` + `src/maket/*.json`: hudud. Blender maketidan `tools/export_maket.py` bilan chiqariladi (`pip install bpy numpy`): `python tools/export_maket.py maket.blend src/maket site Daraxt0 …`
 - `src/env.js`: kun vaqti va ob-havo. `src/life.js`: harakat. `src/crowd.js` + `src/odam`: odamlar (Microsoft Rocketbox, MIT, `tools/export_people.py`). `src/cars.js` + `src/avto`: maketdagi avtomobillar (`tools/export_cars.py`, keyin `tools/cars.mjs`).
+- `src/parking.js`: parkovka joylari (hovlida 38–39 ta), qo'shilgan chiziqlar va turgan mashinalar.

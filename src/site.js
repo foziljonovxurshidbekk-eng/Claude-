@@ -2,8 +2,8 @@
 import * as T from 'three';
 import { M, canvasTex } from './kit.js';
 import { baked, flat, geo, faceted } from './tex.js';
+import { SHIFT, parkedCars, extraLines } from './parking.js';
 
-const SHIFT = 175; // maketda 1-uy x = 0 da, saytda loyiha markazi 0 da
 const S = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.85, ...o });
 export const lampMat = S('#fff4dc', { emissive: '#ffd79a', emissiveIntensity: 0 });
 export const leafMats = [S('#56733a'), S('#5f7a3c'), S('#476a36'), S('#527034')]; leafMats.forEach((m) => { m.side = T.DoubleSide; m.shadowSide = T.DoubleSide; });
@@ -53,7 +53,9 @@ export async function buildSite(scene) {
   const tree = (d) => { const wood = d.tana ? [[flatGeo(geo(d.tana)), trunk]] : []; return [0, 1, 2].map((q) => [...wood, ...Object.entries(d).filter(([k]) => k.endsWith(`|${q}`)).map(([k, v]) => [leaves(geo(v)), NAMES[k.split('|')[0]]])]); };
   for (const n of [0, 1, 2, 3]) place(inst[`Daraxt${n}`], tree(D[`Daraxt${n}`]), { at: [42, 110] });
   place(inst.Terak, tree(D.Terak), { shadow: false, at: [60, 170] }); place(inst.Buta, tree(D.Buta), { at: [40, 110] }); place(inst.Chiroq, [parts(D.Chiroq)]); place(inst.Oriq, [parts(D.Oriq)]);
-  const parked = [0, 1, 2, 3, 4].flatMap((n) => inst[`Mashina${n}`].filter((q) => q[0] || q[2]).map(([x, y, z, a]) => ({ m: n, x: x + SHIFT, y, z, a })));
+  // Parkovka: mashinalar faqat chiziqlar ichida, yetishmagan chiziqlar qo'shiladi
+  const parked = parkedCars(), lines = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(extraLines().flatMap(([a, b, c, d]) => [a, b, c, a, c, d].flatMap(([x, y]) => [x, 0.015, -y])), 3));
+  const lineMesh = new T.Mesh(flatGeo(lines.setIndex([...Array(lines.attributes.position.count).keys()])), NAMES.chiziq); lineMesh.receiveShadow = true; root.add(lineMesh);
 
   // Chiroq ostidagi yorug'lik dog'i (tunda)
   const glow = canvasTex(128, (g, s) => { const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); r.addColorStop(0, '#fff'); r.addColorStop(0.4, '#777'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, s, s); }, 1);

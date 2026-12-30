@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { stalls, parkedCars, YARDS, STEP } from './src/parking.js';
+const L = 4.7, W = 1.9;
+const corners = (p) => [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([u, v]) => [p.x + Math.cos(p.a) * u * L / 2 - Math.sin(p.a) * v * W / 2, p.y + Math.sin(p.a) * u * L / 2 + Math.cos(p.a) * v * W / 2]);
+const apart = (A, B) => [A, B].some((P) => [0, 1].some((k) => { const n = [P[k + 1][1] - P[k][1], P[k][0] - P[k + 1][0]], pr = (Q) => Q.map((q) => q[0] * n[0] + q[1] * n[1]), a = pr(A), b = pr(B); return Math.max(...a) <= Math.min(...b) || Math.max(...b) <= Math.min(...a); }));
+test('har hovlida 38-39 ta joy', () => { for (let i = 0; i < YARDS; i++) { const n = stalls().filter((p) => p.yard === i && p.kind !== 'kocha').length; assert.ok(n === (i ? 38 : 39), `${i}: ${n}`); } });
+test('mashinalar bolalar maydonchasiga chiqmaydi', () => { for (const p of stalls()) for (const [x, y] of corners(p)) for (let i = 0; i < YARDS; i++) { const u = x + STEP * i; assert.ok(!(u > -24.08 && u < 23.39 && y > -39.29 && y < -15.22), `${p.kind} ${p.x} ${p.y}`); } });
+test('joylar bir-birini bosmaydi', () => { const c = stalls().map(corners); c.forEach((a, i) => c.slice(i + 1).forEach((b) => { if (Math.hypot(a[0][0] - b[0][0], a[0][1] - b[0][1]) < 12) assert.ok(apart(a, b)); })); });
+test('mashinalar soni', () => { const n = parkedCars().length; assert.ok(n > 100 && n < 200, String(n)); });

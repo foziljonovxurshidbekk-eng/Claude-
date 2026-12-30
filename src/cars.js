@@ -7,7 +7,7 @@ const LOOK = {
   paint: { roughness: 0.32, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.15 }, metal: { roughness: 0.22, metalness: 0.9 }, rim: { roughness: 0.35, metalness: 0.6 }, matte: { roughness: 0.72 }, lamp: { roughness: 0.25, metalness: 0.1 },
   far: { roughness: 0.4, metalness: 0.15 }, glass: { roughness: 0.03, transparent: true, opacity: 0.55, envMapIntensity: 1.8, depthWrite: false }, lens: { roughness: 0.04, transparent: true, opacity: 0.22, envMapIntensity: 1.6, depthWrite: false },
 };
-const LODS = ['near', 'mid', 'far'], LIMIT = [26, 120], SPLIT = [0, 1, 2, 1, 4]; // 3-model 1-ning kumushrang nusxasi
+const LODS = ['near', 'mid', 'far'], LIMIT = [26, 80], SPLIT = [0, 1, 2, 1, 4]; // 3-model 1-ning kumushrang nusxasi
 const uN = { value: 0 };
 
 function geometry(q, tint) {

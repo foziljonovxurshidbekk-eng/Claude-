@@ -7,6 +7,10 @@ SRC, OUT = sys.argv[1:3]; ONLY = sys.argv[3:]  # bo'sh: hammasi; masalan: site |
 bpy.ops.wm.open_mainfile(filepath=SRC, use_scripts=False, load_ui=False)
 sc = bpy.context.scene; dg = bpy.context.evaluated_depsgraph_get(); random.seed(4); np.random.seed(4)
 
+# Renderda o'chirilgan to'plamlar (hudud_persp) olinmaydi
+HIDDEN = {c.name for c in bpy.data.collections if c.hide_render}
+shown = lambda o: not o.hide_render and not any(c.name in HIDDEN for c in o.users_collection)
+
 def tris(o, world=True):
     me = o.evaluated_get(dg).to_mesh() if o.name in sc.objects else o.data
     me.calc_loop_triangles(); n = len(me.vertices)
@@ -15,6 +19,8 @@ def tris(o, world=True):
     t = np.empty(len(me.loop_triangles) * 3, 'i'); me.loop_triangles.foreach_get('vertices', t); t = t.reshape(-1, 3)
     mi = np.empty(len(t), 'i'); me.loop_triangles.foreach_get('material_index', mi)
     if np.linalg.det(m[:3, :3]) < 0: t = t[:, ::-1]
+    if world and np.ptp(v[:, 2]) < 1e-3: # yassi chiziqlar: yuzi doim tepaga qaraydi, aks holda brauzerda ko'rinmaydi
+        a, b, c = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]; down = np.cross(b - a, c - a)[:, 2] < 0; t = t.copy(); t[down] = t[down][:, ::-1]
     return v, t, mi, [x.name if x else '-' for x in o.data.materials] or ['-']
 
 def color(name):
@@ -50,12 +56,12 @@ def group(parts):
 
 # 1. Hudud: materiali bo'yicha birlashtiriladi; do'kon brendlari va fon olinmaydi
 skip = re.compile(r'^(belgi|fon|tog_|yer_ufq|maysa_otlari)')
-site = group([tris(o) for o in sc.objects if o.type == 'MESH' and not o.hide_render and not skip.match(o.name)])
+site = group([tris(o) for o in sc.objects if o.type == 'MESH' and shown(o) and not skip.match(o.name)])
 hills = group([tris(o) for o in sc.objects if o.name.startswith('tog_')])
 # 2. Takrorlanadigan narsalar joylari
 inst = collections.defaultdict(list)
 for o in sc.objects:
-    if o.type == 'EMPTY' and o.instance_collection and o.instance_collection.name != 'Blok':
+    if o.type == 'EMPTY' and shown(o) and o.instance_collection and o.instance_collection.name != 'Blok':
         l = o.matrix_basis.translation; inst[o.instance_collection.name].append([round(l.x, 2), round(l.z, 2), round(-l.y, 2), round(o.matrix_basis.to_euler().z, 3), round(o.matrix_basis.to_scale().x, 3)])
 
 def islands(v, t):
