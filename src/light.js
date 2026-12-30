@@ -22,7 +22,7 @@ T.ShaderChunk.lights_fragment_maps += `
   else if (inside > 0.) { vec4 s = texture(skyV, q); vis = mix(vis, pow(clamp(s.x + 2.3 * dot(s.yzw, wn), .015, 1.), 1.35), inside); vec4 l = texture(lampV, q); float le = max(0., l.x + 1.6 * dot(l.yzw, wn)); lampE = vec3(7., 5., 3.) * le / (1. + .55 * le) * lightK.x * inside; }
   // tunda ko'z qorong'iga o'rganadi: osmon va shahar shu'lasi asosiy uylar shaklini bildirib turadi, uzoqda so'nadi
   float nearH = smoothstep(46., 12., abs(wp.z)) * smoothstep(-190., -165., wp.x) * smoothstep(232., 208., wp.x);
-  irradiance = irradiance * vis + lampE + vec3(.092, .096, .104) * min(vis, 1.) * nearH * lightK.x * lightK.x;
+  irradiance = irradiance * vis + lampE + vec3(.13, .155, .2) * min(vis, 1.) * nearH * lightK.x * lightK.x;
   #if defined( RE_IndirectSpecular )
   radiance *= mix(.1, 1., min(vis * 1.25, 1.));
   #endif
