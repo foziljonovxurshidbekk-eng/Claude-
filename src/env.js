@@ -86,7 +86,8 @@ export function buildEnv(scene, renderer) {
     M.asphalt.roughness = 0.95 - 0.6 * cur.rain; M.paving.roughness = 0.85 - 0.5 * cur.rain;
     ground.material.color.copy(cur.sun).multiplyScalar(0.14 * (cur.i * Math.sin(el)) / Math.PI).add(C('#000').copy(cur.hor).multiplyScalar(0.1));
   }
-  function bake() { dome2.material = dome.material; const old = rt; const tm = renderer.toneMapping, sc = uni.sunC.value.clone(); const top = uni.top.value.clone(); uni.sunC.value.setScalar(0); uni.top.value.lerp(C('#000').setScalar(top.r * 0.3 + top.g * 0.5 + top.b * 0.2), cur.dark > 0.9 ? 0.2 : 0.5); /* quyosh nuri faqat soya tashlaydigan manbadan keladi */ renderer.toneMapping = T.NoToneMapping; rt = pm.fromScene(envScene, 0, 1, 3000); renderer.toneMapping = tm; uni.sunC.value.copy(sc); uni.top.value.copy(top); scene.environment = rt.texture;  old?.dispose(); }
+  function bake() { dome2.material = dome.material; const old = rt; const tm = renderer.toneMapping, sc = uni.sunC.value.clone(); const top = uni.top.value.clone(); uni.sunC.value.setScalar(0); const hor = uni.hor.value.clone(), grey = (c, k) => c.lerp(C('#000').setScalar(c.r * 0.3 + c.g * 0.5 + c.b * 0.2), k); grey(uni.top.value, 0.82); grey(uni.hor.value, 0.6); // oq balans: kamera soyadagi oqni ko'k emas, neytral ko'rsatadi
+    /* quyosh nuri faqat soya tashlaydigan manbadan keladi */ renderer.toneMapping = T.NoToneMapping; rt = pm.fromScene(envScene, 0, 1, 3000); renderer.toneMapping = tm; uni.sunC.value.copy(sc); uni.top.value.copy(top); uni.hor.value.copy(hor); scene.environment = rt.texture;  old?.dispose(); }
   apply(); bake();
 
   return {
