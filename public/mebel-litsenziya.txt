@@ -55,3 +55,6 @@ CC-0: https://creativecommons.org/publicdomain/zero/1.0/
 CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/
 
 Interyer teksturalari: Poly Haven (CC0): oak_wood_planks, herringbone_parquet, white_oak_veneer, clay_plaster, white_plaster_02, floor concrete; fitout-assets paketi orqali.
+
+DARAXT, BARG, PO'STLOQ, O'T VA TUPROQ: ez-tree, Daniel Greenheck, MIT (github.com/dgreenheck/ez-tree)
+BURCHAK SOYALARI: N8AO, CC0-1.0

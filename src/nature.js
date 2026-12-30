@@ -1,0 +1,66 @@
+// TABIAT: barg, po'stloq va yer — real suratlardan (ez-tree, MIT). Daraxt shaklini tools/daraxt.mjs tayyorlaydi
+import * as T from 'three';
+import { load, geo, bytes } from './tex.js';
+
+export const snowU = { value: 0 };
+const NOISE = `float nh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float nn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(nh(i),nh(i+vec2(1,0)),f.x),mix(nh(i+vec2(0,1)),nh(i+vec2(1,1)),f.x),f.y); }
+float nf(vec2 p){ return nn(p)*.5+nn(p*2.1+3.)*.27+nn(p*4.3+9.)*.15+nn(p*8.7+1.)*.08; }`;
+/** Material shaderiga dunyo koordinatasi (vW) va shovqin qo'shadi. body: diffuseColor ustida ishlaydi. */
+export function patch(m, body, uniforms = {}, extra = '') {
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uniforms, { snowU });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', `#include <project_vertex>
+      vec4 wq=vec4(transformed,1.);
+      #ifdef USE_INSTANCING
+      wq=instanceMatrix*wq;
+      #endif
+      vW=(modelMatrix*wq).xyz;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform float snowU; ${extra}\n${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>\n${body}`);
+  };
+  m.customProgramCacheKey = () => body + extra; return m;
+}
+
+// --- barglar
+const leafMat = (name, color) => {
+  const m = new T.MeshStandardMaterial({ map: load(name, { colorSpace: T.SRGBColorSpace }), color, roughness: 0.95, side: T.DoubleSide, shadowSide: T.DoubleSide, alphaTest: 0.38, envMapIntensity: 0.45 });
+  // uzoqda barglar yo'qolib ketmasin: kichik mip'da shaffoflik kuchaytiriladi. Har daraxt rangi biroz farq qiladi. Qor ustki yuzaga tushadi
+  patch(m, `{ vec2 q=fwidth(vMapUv)*512.; diffuseColor.a*=1.+max(0.,log2(max(q.x,q.y)))*.32; float v=nn(vW.xz*.11+4.)+.35*nn(vW.xz*1.3); diffuseColor.rgb*=mix(vec3(.92,.96,.78),vec3(1.18,1.1,.88),v/1.35); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.93),snowU*smoothstep(.25,.7,nn(vW.xz*3.+vW.y*2.))*.85); }`);
+  return m;
+};
+export const leafMats = [leafMat('barg_ash', '#ffffff'), leafMat('barg_oak', '#f4f4ee'), leafMat('barg_terak', '#e8eee0'), leafMat('barg_ash', '#c9d2bd')];
+const OF = { Daraxt0: 0, Daraxt1: 1, Daraxt2: 0, Daraxt3: 1, Terak: 2, Buta: 3 };
+const bt = load('postloq-c', { colorSpace: T.SRGBColorSpace, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping }); bt.repeat.set(1.6, 0.7);
+export const bark = new T.MeshStandardMaterial({ map: bt, roughness: 1 });
+
+/** Barg to'plamlaridan har step-chisini oladi, hajm yo'qolmasligi uchun kattalashtiradi. Normal toj markazidan tashqariga: yumshoq soya. */
+function cards(q, step, grow) {
+  const { lo, s } = q, raw = new Uint16Array(bytes(q.p)), n = raw.length / 12, at = (i) => lo[i % 3] + (raw[i] / 65535) * s[i % 3], P = [], N = [], U = [], I = [], c = [lo[0] + s[0] / 2, lo[1] + s[1] * 0.42, lo[2] + s[2] / 2], v = new T.Vector3();
+  for (let k = 0, z = 0; k * step < n; k++) {
+    const j = Math.min(n - 1, Math.floor(k * step + ((k * 7) % 5) * 0.2 * step)), m = [0, 1, 2].map((a) => (at(j * 12 + a) + at(j * 12 + 3 + a) + at(j * 12 + 6 + a) + at(j * 12 + 9 + a)) / 4);
+    for (let i = 0; i < 12; i++) P.push(m[i % 3] + (at(j * 12 + i) - m[i % 3]) * grow);
+    for (let i = 0; i < 4; i++) { const p = P.slice(-12 + i * 3, i === 3 ? undefined : -9 + i * 3); v.set((p[0] - c[0]) / s[0], (p[1] - c[1]) / s[1] + 0.22, (p[2] - c[2]) / s[2]).normalize(); N.push(v.x, v.y, v.z); }
+    U.push(0, 1, 0, 0, 1, 0, 1, 1); I.push(z, z + 1, z + 2, z, z + 2, z + 3); z += 4;
+  }
+  return new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(P, 3)).setAttribute('normal', new T.Float32BufferAttribute(N, 3)).setAttribute('uv', new T.Float32BufferAttribute(U, 2)).setIndex(I);
+}
+function wood(q, count) {
+  const g = geo(q); g.setIndex(new T.BufferAttribute(g.index.array.slice(0, count), 1)); g.computeVertexNormals(); const p = g.attributes.position, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) { uv[i * 2] = (Math.atan2(p.getZ(i), p.getX(i)) / Math.PI) * 0.5 + p.getX(i); uv[i * 2 + 1] = p.getY(i); } return g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+}
+/** Uch-to'rt zichlikdagi nusxa: [[geo, material], ...] ro'yxatlari, yaqindan uzoqqa. */
+export function plant(D, name, steps) {
+  const d = D[name], leaf = leafMats[OF[name]], w = d.tana ? [[wood(d.tana, d.yaqin), bark], [wood(d.tana, d.uzoq), bark]] : null;
+  return steps.map(([step, grow], i) => [...(w && !(i === steps.length - 1 && name === 'Terak') ? [w[i ? 1 : 0]] : []), [cards(d.barg, step, grow), leaf]]);
+}
+
+// --- yer: o't va tuproq aralashmasi, takror ko'rinmasligi uchun ikki o'lchamda va yirik dog'lar bilan
+const rep = (n) => load(n, { colorSpace: T.SRGBColorSpace, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping }), ot = { value: rep('ot-c') }, tuproq = { value: rep('tuproq-c') };
+/** soil: tuproq ulushi (0..1), tint: umumiy rang. */
+export const ground = (soil, tint, o = {}) => patch(new T.MeshStandardMaterial({ color: '#ffffff', roughness: 1, envMapIntensity: 0.6, ...o }), `{
+  vec2 p=vW.xz, r=mat2(.83,.56,-.56,.83)*p; float far=smoothstep(40.,260.,length(vViewPosition));
+  vec3 g=mix(texture2D(ot,p/3.1).rgb,texture2D(ot,r/11.7).rgb,.35+.4*far)*vec3(1.75,1.62,1.5), d=mix(texture2D(tuproq,p/4.3).rgb,texture2D(tuproq,r/17.).rgb,.4)*vec3(3.1,4.05,3.8);
+  float a=nf(p*.021), b=nf(p*.13+20.), k=smoothstep(.0,.16,a*.62+b*.38-(1.-${soil.toFixed(3)})*.78);
+  g=mix(g,g*vec3(1.3,1.12,.72),smoothstep(.42,.7,nf(p*.045+50.)));            // qurigan o't
+  vec3 c=mix(g,d,k)*(.8+.42*nf(p*.0075+7.))*vec3(${tint.join(',')});
+  diffuseColor.rgb*=mix(c,vec3(.84,.87,.91),snowU*.94); }`, { ot, tuproq }, 'uniform sampler2D ot,tuproq;');

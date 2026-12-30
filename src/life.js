@@ -7,7 +7,7 @@ import { walkMap } from './path.js';
 
 const R = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
 // Piyoda yo'laklari: [z, qancha chetga chiqishi, x dan, x gacha]
-const WALKS = [[11.3, 0.25, -205, 205], [-9.9, 0.6, -205, 205], [51.7, 0.8, -230, 215]];
+const WALKS = [[11.3, 0.25, -162, 205], [-9.9, 0.6, -162, 205], [51.7, 0.8, -188, 215]];
 // Yo'l bo'laklari: [z, yo'nalish, tezlik]; o'ng tomondan yuriladi
 const LANES = [[-21.9, 1, 9.5], [-27.2, -1, 8.5], [48.9, 1, 5], [47, -1, 4.5]], EDGE = 300;
 const turn = (p, want, k) => { p.a += Math.atan2(Math.sin(want - p.a), Math.cos(want - p.a)) * Math.min(1, k); };

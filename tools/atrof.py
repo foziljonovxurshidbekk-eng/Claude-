@@ -2,8 +2,9 @@
 Ishlatish: python tools/atrof.py <binolar.json> <yollar.json> src/maket/site.json src/maket/atrof.json
 Kirish fayllari: [{class, num_floors, g: GeoJSON}] — loyiha nuqtasi atrofidagi kesim.
 Moslash: 1-uy o'rtasi = POINT; qator yo'lga parallel (janubi-sharqqa), hovli tomoni soyga (shimoli-sharq) qaragan."""
-import json, math, os, sys, base64, random
+import json, math, os, sys, random
 import numpy as np, mapbox_earcut as earcut
+from atrof_pack import pack
 from shapely.geometry import shape, Polygon, LineString, box, Point
 from shapely.ops import unary_union, transform
 from shapely.strtree import STRtree
@@ -12,12 +13,8 @@ KX, KY = 111320 * math.cos(math.radians(POINT[0])), 111132; C, S = math.cos(math
 def world(lon, lat, *_):
     e, n = (np.asarray(lon) - POINT[1]) * KX, (np.asarray(lat) - POINT[0]) * KY
     return 175 - (e * C + n * S), -e * S + n * C  # x: 1-uydan 6-uyga kamayadi, z: soyga
-AREA = box(-1450, -1150, 1450, 1150); LOYIHA = box(-262, -34, 290, 112); SOY = box(-2000, 48, 2000, 98); YOL_Z, REAL_Z = -25, -34.6
+AREA = box(-1450, -1150, 1450, 1150); LOYIHA = box(-220, -34, 290, 112); SOY = box(-2000, 48, 2000, 98); YOL_Z, REAL_Z = -25, -34.6
 WIDTH = dict(motorway=14, trunk=14, primary=12, secondary=10, tertiary=8, residential=6, living_street=5, unclassified=6, service=4, track=4, standard_gauge=3.2)
-def pack(v, t):
-    v = np.asarray(v, float); lo = v.min(0); s = np.maximum(v.max(0) - lo, 1e-6); w = 4 if len(v) > 65535 else 2
-    b = lambda a: base64.b64encode(a.tobytes()).decode()
-    return dict(lo=lo.round(4).tolist(), s=s.round(4).tolist(), p=b(np.round((v - lo) / s * 65535).astype('<u2')), i=b(np.asarray(t).astype('<u4' if w == 4 else '<u2')), w=w)
 def mesh(g, y):
     V, T = [], []
     for p in getattr(g, 'geoms', [g]):
@@ -33,16 +30,16 @@ def main(fb, fr, fsite, out):
         if not w: continue
         l = transform(world, shape(a['g']))
         if l.geom_type != 'LineString' or not l.intersects(AREA): continue
-        c = [(x, YOL_Z if abs(z - REAL_Z) < 9 and -1325 < x < 670 else z) for x, z in l.coords]; l = LineString(c)
+        c = [(x, YOL_Z if abs(z - REAL_Z) < 9 and -1282 < x < 670 else z) for x, z in l.coords]; l = LineString(c)
         if all(z == YOL_Z for _, z in c): continue  # asosiy yo'l maketning o'zida bor
         (rails if a['class'] == 'standard_gauge' else roads).append(l.buffer(w / 2, quad_segs=3))
-    road = unary_union(roads).intersection(AREA); core = road.difference(LOYIHA.union(box(-1325, -31, 670, -19))); rail = unary_union(rails).intersection(AREA).difference(road) if rails else None
+    road = unary_union(roads).intersection(AREA); core = road.difference(LOYIHA.union(box(-1282, -31, 670, -19))); rail = unary_union(rails).intersection(AREA).difference(road) if rails else None
     B = []; rnd = random.Random(7)
     for a in json.load(open(fb)):
         g = transform(world, shape(a['g']))
         for p in getattr(g, 'geoms', [g]):
             p = p.simplify(.35); 
-            if p.area < 14 or not AREA.contains(p) or p.intersects(LOYIHA) or p.intersects(SOY) or p.intersects(box(-1325, -33, 670, -17)): continue
+            if p.area < 14 or not AREA.contains(p) or p.intersects(LOYIHA) or p.intersects(SOY) or p.intersects(box(-1282, -33, 670, -17)): continue
             if p.intersection(core).area > .25 * p.area: continue
             B.append((p, a.get('num_floors'), None))
     # Bazada yo'q yangi binolar: sun'iy yo'ldosh suratidan qo'lda o'lchangan (tools/atrof_qoshimcha.json)

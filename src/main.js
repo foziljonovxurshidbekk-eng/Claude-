@@ -7,6 +7,7 @@ import { loadUnits, STATUS } from './data.js';
 import { buildBlocks, setShellNight } from './building.js';
 import { interior, coreInterior, CORE_LAMPS, dimMat } from './interior.js';
 import { buildSite } from './site.js';
+import { buildPost } from './post.js';
 import { buildLife } from './life.js';
 import { buildEnv } from './env.js';
 import { loadFurniture, joinFurniture } from './furniture.js';
@@ -17,7 +18,7 @@ const canvas = document.getElementById('scene');
 const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 // Rang uslubi maketdagi (Blender) bilan bir xil: AgX, o'rtacha yuqori kontrast
 T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
-  vec3 g = pow(max(AgXToneMapping(color), 0.), vec3(1. / 2.2)); g = mix(vec3(dot(g, vec3(.2126, .7152, .0722))), g, 1.16); g = clamp((g - .46) * 1.2 + .47, 0., 1.); return pow(g, vec3(2.2)); }`);
+  vec3 g = pow(max(AgXToneMapping(color), 0.), vec3(1. / 2.2)); g = mix(vec3(dot(g, vec3(.2126, .7152, .0722))), g, 1.06); g = clamp((g - .46) * 1.2 + .47, 0., 1.); return pow(g, vec3(2.2)); }`);
 renderer.toneMapping = T.CustomToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = T.PCFShadowMap;
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(38, 1, 0.5, 3000);
 const controls = new OrbitControls(camera, canvas);
@@ -25,7 +26,7 @@ Object.assign(controls, { enableDamping: true, dampingFactor: 0.06, enablePan: f
 
 const [units] = await Promise.all([loadUnits(), loadFurniture()]);
 const { blocks, pickers } = buildBlocks(scene, units);
-const site = await buildSite(scene), life = await buildLife(scene, site), env = buildEnv(scene, renderer);
+const site = await buildSite(scene), life = await buildLife(scene, site), env = buildEnv(scene, renderer), post = buildPost(renderer, scene, camera);
 
 // --- holat
 const state = { view: 'site', block: null, floor: null, unit: null, furniture: true, names: true, dims: false, rotate: true, filter: { rooms: null, free: false }, statuses: false };
@@ -55,7 +56,7 @@ function flyTo(target, radius, phi, theta, dur = 2.4) {
 }
 const rad = T.MathUtils.degToRad;
 const shift = () => camera.setViewOffset(innerWidth, innerHeight, dockNow / 2, STRIP / 2, innerWidth, innerHeight);
-function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, res)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; shift(); }
+function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, res)); renderer.setSize(innerWidth, innerHeight, false); post.resize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; shift(); }
 // Xonadon atrofida yozuvlar uchun, pastda esa qator uchun joy qoldiriladi
 const STRIP = 56; // sahna shu balandlikning yarmicha tepaga suriladi
 const DOCK = 392; let dockNow = 0; // ma'lumot ustuni ochilsa sahna chapga suriladi
@@ -125,7 +126,7 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
   ui.render(); refreshMarks();
   applyToggles();
   const base = b?.flip ? Math.PI : 0, d = same ? 1.6 : 2.6;
-  if (view === 'site') { flyTo(new T.Vector3(62, 0, 10), 232 * Math.min(1.6, Math.max(1, 1.5 / camera.aspect)), rad(66), 0.95, 3); env.focus(new T.Vector3(0, 0, 10), 225); }
+  if (view === 'site') { flyTo(new T.Vector3(66, 0, 10), 222 * Math.min(1.6, Math.max(1, 1.5 / camera.aspect)), rad(66), 0.95, 3); env.focus(new T.Vector3(21, 0, 10), 205); }
   else if (view === 'block') { flyTo(new T.Vector3(b.x, 9, b.z), 78, rad(70), 0.55); env.focus(new T.Vector3(b.x, 0, b.z + 8), 62); }
   else if (view === 'floor') { flyTo(new T.Vector3(b.x, y, b.z), fit(HOUSE.w - 6, HOUSE.top), rad(34), base + 0.25, d); env.focus(new T.Vector3(b.x, y, b.z), 34); }
   else { const c = unit.picker.getWorldPosition(new T.Vector3()); c.y = y + 0.8; flyTo(c, fit(unit.plan.w + (unit.plan.w < 9 ? 2.5 : 0.6), unit.plan.d + 0.6), rad(25), base + 0.2, d); env.focus(c, 24); }
@@ -216,10 +217,10 @@ function step(dt) {
   life.outdoor = env.outdoor; life.camera = camera; life.shown = !!holder?.visible; life.setNight(env.night); setShellNight(env.night); site.update(dt, camera, env.night, env.horizon);
   life.update(dt); env.update(dt, camera, state.view === 'site' || state.view === 'block');
   camera.updateMatrixWorld(); drawLabels(dt); if (tick++ % 3 === 0 || fly) renderer.shadowMap.needsUpdate = true; // harakatsiz paytda soya har 3-kadrda yangilanadi
-  renderer.render(scene, camera);
+  post.render(state.view === 'unit' || state.view === 'floor');
 }
 resize(); camera.position.set(330, 150, 260); controls.target.set(70, 0, 12); go('site');
 let manual = false;
 renderer.setAnimationLoop((t) => { timer.update(t); if (manual) return; const dt = timer.getDelta(); step(Math.min(0.05, dt));
-  slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 1); if (slow > 90 && res > 1 && devicePixelRatio > 1) { res = res > 1.5 ? 1.5 : 1; slow = 0; resize(); } else if (slow > 150 && site.detail > 0.4) { site.detail *= 0.7; slow = 0; } }); // sekin videokartada aniqlik o'zi pasayadi
+  slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 1); if (slow > 90 && res > 1 && devicePixelRatio > 1) { res = res > 1.5 ? 1.5 : 1; slow = 0; resize(); } else if (slow > 150 && post.on) { post.on = false; slow = 0; } else if (slow > 150 && site.detail > 0.4) { site.detail *= 0.7; slow = 0; } }); // sekin videokartada aniqlik o'zi pasayadi
 if (import.meta.env.DEV) window.__app = { get life() { return life; }, app, renderer, camera, step(sec) { manual = true; const n = Math.ceil(sec / 0.05), r = renderer.render; renderer.render = () => {}; for (let i = 0; i < n - 1; i++) step(0.05); renderer.render = r; tick = 0; step(0.05); idle = 0; } };

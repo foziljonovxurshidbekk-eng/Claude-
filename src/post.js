@@ -1,0 +1,17 @@
+// Yakuniy tasvir: burchak soyalari (N8AO), silliq qirralar (MSAA), rang uslubi
+import * as T from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { N8AOPass } from 'n8ao';
+
+export function buildPost(renderer, scene, camera) {
+  const composer = new EffectComposer(renderer, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType })), ao = new N8AOPass(scene, camera, 4, 4);
+  ao.beautyRenderTarget.samples = 4; Object.assign(ao.configuration, { halfRes: true, aoSamples: 16, denoiseSamples: 6, denoiseRadius: 10, gammaCorrection: false, distanceFalloff: 0.6, intensity: 3.2 }); ao.configuration.color.set('#0b0f16');
+  composer.addPass(ao); composer.addPass(new OutputPass());
+  return {
+    on: true, ao,
+    resize(w, h) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); },
+    /** plan: xonadon ko'rinishi, burchak soyasi kichikroq radiusda. */
+    render(plan) { if (!this.on) return renderer.render(scene, camera); ao.configuration.aoRadius = plan ? 0.9 : 3.2; composer.render(); },
+  };
+}

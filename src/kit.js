@@ -1,5 +1,6 @@
 import { baked } from './tex.js';
 import * as T from 'three';
+import { ground } from './nature.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export function canvasTex(size, draw, metres) {
@@ -21,7 +22,7 @@ export const M = {
   // interyer: Poly Haven suratlaridan (tools/interyer_teksturalari.py)
   wood: baked('i_eman', 1.7, {}, false), parquet: baked('i_archa', 1.7, {}, false), tile: baked('i_plitka', 1.2, {}, false), hall: baked('i_dahliz', 1.2, {}, false), kafel: baked('i_kafel', 1.2, {}, false), plinth: S('#f3f0ea', { roughness: 0.4 }),
   door: baked('i_eshik', 1, {}, false), core: baked('i_dahliz', 1.2, { color: '#c9ccca' }, false), steel: S('#8b9296', { metalness: 0.35, roughness: 0.6 }),
-  paving: baked('yolak', 6), grass: baked('maysa', 16), asphalt: baked('asfalt', 16), line: baked('chiziq', 4),
+  paving: baked('yolak', 6), grass: ground(0.2, ['.86', '.98', '.82']), asphalt: baked('asfalt', 16), line: baked('chiziq', 4),
 };
 
 // XONA CHIROQLARI: har bir chiroq faqat o'z xonasi ichini yoritadi, devordan tashqariga o'tmaydi.

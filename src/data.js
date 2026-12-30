@@ -4,8 +4,8 @@ import { SECTIONS } from './plans.js';
 
 export const PROJECT = { name: 'Quvasoy', demo: true, floors: 5 }; // 1-qavat noturar (do'konlar), ustida 4 ta turar joy qavati
 
-// Uylar maketdagidek bir qatorda, oralig'i 70 m. Hovli tomoni +z, ko'cha tomoni -z.
-export const BLOCKS = [0, 1, 2, 3, 4, 5].map((i) => ({ id: i + 1, x: 175 - i * 70, z: 0, flip: true }));
+// Uylar maketdagidek bir qatorda, oralig'i 61.5 m (qurilish maydonidagidek). Hovli tomoni +z, ko'cha tomoni -z.
+export const BLOCKS = [0, 1, 2, 3, 4, 5].map((i) => ({ id: i + 1, x: 175 - i * 61.5, z: 0, flip: true }));
 
 export const STATUS = {
   free: { label: "Bo'sh", color: '#1fa27a' },

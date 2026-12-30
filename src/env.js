@@ -2,17 +2,18 @@
 import * as T from 'three';
 import { M, setRoomNight } from './kit.js';
 import { lampShade } from './furniture.js';
-import { lampMat, leafMats, cityLit } from './site.js';
+import { lampMat } from './site.js';
+import { snowU } from './nature.js';
 import { townMats } from './town.js';
 
 export const TIMES = {
-  morning: { label: 'Tong', az: 100, el: 17, sun: '#ffd2a0', i: 3.0, top: '#5f92c4', hor: '#f3d9bd', amb: 1.0, night: 0, exp: 1.2 },
-  day: { label: 'Kun', az: 145, el: 52, sun: '#fff3e2', i: 3.6, top: '#3b7dc2', hor: '#cfe2ee', amb: 1.15, night: 0, exp: 1.12 },
-  evening: { label: 'Oqshom', az: 240, el: 15, sun: '#ffcda3', i: 3.2, top: '#5a6da3', hor: '#e9c6ae', amb: 1.5, night: 0.5, exp: 1.45 },
+  morning: { label: 'Tong', az: 100, el: 17, sun: '#ffd2a0', i: 4.2, top: '#5f8fbd', hor: '#ecd9c4', amb: 0.6, night: 0, exp: 1.16 },
+  day: { label: 'Kun', az: 145, el: 52, sun: '#fff3e2', i: 4.9, top: '#3f76b0', hor: '#c3d6e4', amb: 0.62, night: 0, exp: 1.04 },
+  evening: { label: 'Oqshom', az: 240, el: 15, sun: '#ffcda3', i: 4.0, top: '#5a6da3', hor: '#e6c8b4', amb: 0.95, night: 0.5, exp: 1.45 },
   night: { label: 'Tun', az: 210, el: 42, sun: '#9db8e8', i: 0.8, top: '#070c18', hor: '#1c2638', amb: 1.1, night: 1, exp: 1.5 },
 };
 export const WEATHER = {
-  clear: { label: 'Ochiq', cloud: 0.32, dim: 1, fog: 0.0009, grey: 0, rain: 0, snow: 0 },
+  clear: { label: 'Ochiq', cloud: 0.32, dim: 1, fog: 0.00058, grey: 0, rain: 0, snow: 0 },
   cloudy: { label: 'Bulutli', cloud: 0.8, dim: 0.3, fog: 0.002, grey: 0.6, rain: 0, snow: 0 },
   rain: { label: "Yomg'ir", cloud: 1, dim: 0.2, fog: 0.003, grey: 0.85, rain: 1, snow: 0 },
   snow: { label: 'Qor', cloud: 0.85, dim: 0.55, fog: 0.0022, grey: 0.6, rain: 0, snow: 1 },
@@ -63,12 +64,12 @@ export function buildEnv(scene, renderer) {
     fragmentShader: 'uniform float op; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(1.,1.,1.,op*.9*smoothstep(.5,.2,d)); }' }));
   for (const m of [rain, snow]) { m.frustumCulled = false; scene.add(m); }
 
-  const snowy = [M.grass, M.paving, M.roof, M.asphalt, cityLit, ...leafMats, ...townMats].map((m, i) => ({ m, c: m.color.clone(), map: m.map, k: [1, 0.8, 1, 0.35, 0.95, 0.6, 0.6, 0.6, 0.6, 0.95, 0.95, 0.35][i] }));
+  const snowy = [M.grass, M.paving, M.roof, M.asphalt, ...townMats].map((m, i) => ({ m, c: m.color.clone(), map: m.map, k: [0, 0.8, 1, 0.35, 0.95, 0.35][i] }));
   const white = C('#f4f7fa');
 
   const calc = (time, wx) => {
     const a = TIMES[time], w = WEATHER[wx], g = C(time === 'night' ? '#1a2130' : time === 'evening' ? '#8d8a90' : '#aab4bb');
-    return { az: a.az, el: a.el, i: a.i * w.dim, amb: a.amb * (1 + w.grey * 0.5 + w.snow * 0.5), night: Math.max(a.night, w.rain * 0.3), dark: a.night, exp: a.exp, cloud: w.cloud, fog: w.fog, rain: w.rain, snow: w.snow, sun: C(a.sun), top: C(a.top).lerp(g, w.grey), hor: C(a.hor).lerp(g.clone().multiplyScalar(1.12), w.grey) };
+    return { az: a.az, el: a.el, i: a.i * w.dim, amb: a.amb * (1 + (a.night > 0.9 ? 0.5 : 1.7) * w.grey + w.snow * 0.3), night: Math.max(a.night, w.rain * 0.3), dark: a.night, exp: a.exp, cloud: w.cloud, fog: w.fog, rain: w.rain, snow: w.snow, sun: C(a.sun), top: C(a.top).lerp(g, w.grey), hor: C(a.hor).lerp(g.clone().multiplyScalar(1.12), w.grey) };
   };
   let time = 'day', wx = 'clear', cur = calc(time, wx), from = cur, k = 1, night = 0, clock = 0, frame = 0;
   const focus = { c: new T.Vector3(), r: 95 }, goal = { c: new T.Vector3(), r: 95 };
@@ -80,11 +81,11 @@ export function buildEnv(scene, renderer) {
     scene.fog.color.copy(cur.hor); scene.fog.density = cur.fog; renderer.toneMappingExposure = cur.exp; night = cur.night;
     setRoomNight(Math.max(0.3 * (1 - night), night)); lampShade.emissiveIntensity = 2.2 * night; lampMat.emissiveIntensity = 3.5 * night;
     for (const q of snowy) q.m.color.copy(q.c).lerp(white, q.k * cur.snow).multiplyScalar(q.m === M.paving || q.m === M.asphalt ? 1 - 0.3 * cur.rain : 1);
-    if (cur.snow > 0.5 !== (M.grass.map === null)) for (const q of [snowy[0], snowy[4], snowy[9], snowy[10]]) { if (q === snowy[9]) q.m.vertexColors = cur.snow <= 0.5; q.m.map = cur.snow > 0.5 ? null : q.map; q.m.needsUpdate = true; }
+    snowU.value = cur.snow; townMats[0].vertexColors !== cur.snow <= 0.5 && ((townMats[0].vertexColors = cur.snow <= 0.5), (townMats[0].needsUpdate = true));
     M.asphalt.roughness = 0.95 - 0.6 * cur.rain; M.paving.roughness = 0.85 - 0.5 * cur.rain;
     ground.material.color.copy(cur.hor).multiplyScalar(0.45);
   }
-  function bake() { dome2.material = dome.material; const old = rt; const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; rt = pm.fromScene(envScene, 0, 1, 3000); renderer.toneMapping = tm; scene.environment = rt.texture; scene.environmentIntensity = 0.5; old?.dispose(); }
+  function bake() { dome2.material = dome.material; const old = rt; const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; rt = pm.fromScene(envScene, 0, 1, 3000); renderer.toneMapping = tm; scene.environment = rt.texture; scene.environmentIntensity = 0.62; old?.dispose(); }
   apply(); bake();
 
   return {
