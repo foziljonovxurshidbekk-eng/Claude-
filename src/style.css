@@ -60,3 +60,4 @@ dialog svg { width:100%; max-height:74dvh } dialog svg .w { fill:#1d2226 } dialo
 @media (max-width:900px) { .docked { --right:0px } #dock { inset:auto 0 0; width:auto; max-height:66dvh; border-radius:26px 26px 0 0 } #foot { flex-wrap:wrap; gap:14px; padding:80px 16px 16px } .facts { display:none } .tools { margin:0; overflow-x:auto; max-width:100% } #top { padding:14px 14px 40px } #top nav { gap:12px } #floors { right:12px } }
 @media (prefers-reduced-motion:reduce) { * { transition:none!important; animation:none!important } }
 @media print { body>*:not(dialog) { display:none!important } html,body { overflow:visible; background:#fff } dialog { width:100%; max-height:none } dialog header button { display:none } }
+#sky small { font-size:11px; opacity:.6; text-align:center }

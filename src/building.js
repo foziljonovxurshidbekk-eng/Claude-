@@ -51,8 +51,10 @@ function shell() {
     const q = faceted(geo(v));
     if (k === 'oyna') {
       const p = q.attributes.position, id = new Float32Array(p.count), pic = new Float32Array(p.count); for (let i = 0; i < p.count; i++) id[i] = Math.floor(i / 36) + 1; q.setAttribute('win', new T.BufferAttribute(id, 1));
-      v.v.forEach(([a, b], w) => { let lo = 1e9, hi = -1e9; for (let i = w * 36; i < w * 36 + 36; i++) { lo = Math.min(lo, p.getY(i)); hi = Math.max(hi, p.getY(i)); } for (let i = w * 36; i < w * 36 + 36; i++) pic[i] = a + ((p.getY(i) - lo) / (hi - lo)) * (b - a); }); q.setAttribute('pic', new T.BufferAttribute(pic, 1)); // parda surati oyna bilan birga cho'ziladi
-      const side = (name, ok, u) => { const f = pickFaces(q, ok), a = f.attributes.position, uv = f.attributes.uv; for (let i = 0; i < a.count; i++) uv.setXY(i, u(a.getX(i), a.getZ(i)), f.attributes.pic.getX(i) / 19.7); add(f, windowMat(name), false); };
+      // parda surati oyna bilan birga ko'chadi va cho'ziladi: [y0, y1, x0, x1] suratdagi o'rni
+      const px = new Float32Array(p.count), span = (w, get, a, b, out) => { let lo = 1e9, hi = -1e9; for (let i = w * 36; i < w * 36 + 36; i++) { lo = Math.min(lo, get(i)); hi = Math.max(hi, get(i)); } for (let i = w * 36; i < w * 36 + 36; i++) out[i] = a + ((get(i) - lo) / (hi - lo)) * (b - a); };
+      v.v.forEach(([a, b, c, d], w) => { span(w, (i) => p.getY(i), a, b, pic); span(w, (i) => p.getX(i), c, d, px); }); q.setAttribute('pic', new T.BufferAttribute(pic, 1)); q.setAttribute('px', new T.BufferAttribute(px, 1));
+      const side = (name, ok, u) => { const f = pickFaces(q, ok), a = f.attributes.position, uv = f.attributes.uv; for (let i = 0; i < a.count; i++) uv.setXY(i, u(f.attributes.px.getX(i), a.getZ(i)), f.attributes.pic.getX(i) / 19.7); add(f, windowMat(name), false); };
       side('old', (x, y, z) => z > 0.7, (x) => (x + 25.06) / 50.12); side('orqa', (x, y, z) => z < -0.7, (x) => (25.06 - x) / 50.12); side('yon', (x) => Math.abs(x) > 0.7, (x, z) => 0.5 - z / 14);
       continue;
     }

@@ -56,6 +56,54 @@ def adapt(name, v, t):
             if bay: Z[q] = np.where(big, z[q] + side * 1.1, Z[q])
             elif min(abs(a), abs(b)) > 6: Z[q] = z[q] + side * .6
     return np.stack([X, -Z, Y], 1).astype('f'), keep, fy(y)
+ROW = [BASE + (3 + EXTRA) * k for k in range(4)]; YUQORI = 17.3
+def street(name, v, t):
+    """Ko'cha fasadi (Blender y +): balkon, erker va oynalar chizmadagi tartibga keltiriladi. Qaytaradi: [(uchlar, uchburchaklar indeksi, yangi v)]."""
+    lab = comps(len(v), t); tl = lab[t[:, 0]]; out = []; win = OYNA.match(name) and not name.startswith('yon_')
+    bal = name.startswith(('balkon', 'tutqich', 'panjara', 'yon_tutqich', 'yon_panjara', 'soyabon'))
+    for c in np.unique(tl):
+        ti = np.flatnonzero(tl == c); q = np.unique(t[ti]); w = v[q]; lo, hi = w.min(0), w.max(0); cx = (lo[0] + hi[0]) / 2; s = 1 if cx > 0 else -1; a = abs(cx)
+        def put(dx=0, dz=0, f=None):
+            n = v.copy(); n[q, 0] = f(v[q, 0]) if f else v[q, 0] + s * dx; n[q, 1] += dz; out.append((ti, n))
+        if re.match(r'^fin(\.|$)', name): continue  # taroqlar pastda qoida bo'yicha quriladi
+        if lo[1] < 6.3 or hi[2] < 3.96 and not name.startswith('peshlavha'): put(); continue
+        far = lambda x: np.where(np.abs(x) > 17, x + s * 3.05, np.where(np.abs(x) < 8, x - s * 3.05, x))
+        if name.startswith('peshlavha'): v[q, 2] = np.minimum(v[q, 2], 3.99); put(f=lambda x: far(x)); continue
+        if re.match(r'^bay(_qalpoq)?(\.|$)', name): put(f=far); continue
+        if name.startswith('bay_panel'): put(-.15 if a > 12 else .15); put(3.21 if a > 12 else -3.2); continue
+        if name.startswith('spandrel'): continue
+        if bal: put(3.0 if a > 12 else -3.1); continue
+        if win:
+            if a > 21.5: put(-3.05, 1.2); put(f=lambda x: s * 10.9 + (x - s * 23.245) * .62, dz=.26)
+            elif a > 18.5: put(3.0); put(-6.1, .26)
+            elif a > 15: put(-.15)
+            elif a > 10: pass
+            elif a > 7: put(.15)
+            elif a > 3.5: put(-2.75)
+            else: put(3.05, 1.2)
+            continue
+        put()
+    return out
+def box(x0, x1, y0, y1, z0, z1):
+    v = np.array([(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)], 'f')
+    return v, np.array([(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)])
+def extra():
+    """Taroqlar (har balkonda 4 ta, 1 xonalilarda 6 ta; juft qavatda chapda, toqda o'ngda, tashqaridan qaraganda) va ko'cha tomondagi 1 xonali lojiyalar."""
+    out = []; add = lambda m, *b: out.append((m, *box(*b)))
+    for s in (1, -1):
+        for hovli, a, b, n in ((1, 18.88, 21.95, 4), (1, 3.1, 6.15, 4), (0, 21.88, 24.95, 4), (0, .0, 3.05, 4), (0, 9.92, 15.08, 6)):
+            x0, x1 = sorted((s * a, s * b)); side = -1 if hovli else 1  # Blender y: hovli manfiy
+            for k, y in enumerate(ROW):
+                left = k % 2 == 0; at0 = left == bool(hovli)  # chap tomon: hovlidan -x, ko'chadan +x
+                for i in range(n):
+                    c = x0 + .08 + .24 * i if at0 else x1 - .08 - .24 * i; d = sorted((side * 8.14, side * 8.28)); add('fin', c - .0375, c + .0375, *d, y, (ROW[k + 1] - .06) if k < 3 else YUQORI)
+            if n == 6:
+                for k, y in enumerate(ROW):
+                    add('balkon_yogoch', x0, x1, 7.2, 8.15, y, y + .2); add('fin', x0, x1, 7.2, 8.1, y - .06, y)
+                    add('panjara', x0, x1, 8.08, 8.13, y + 1.17, y + 1.22); add('panjara', x0, x1, 8.09, 8.12, y + .27, y + .3); m = 37
+                    for i in range(m + 1): c = x0 + .02 + (x1 - x0 - .04) * i / m; add('panjara', c - .01, c + .01, 8.09, 8.11, y + .2, y + 1.18)
+                add('balkon_yogoch', x0, x1, 7.2, 8.15, YUQORI, YUQORI + .25)
+    return out
 def warp_images(folder, out):
     from PIL import Image
     top0, H1 = 21.5, float(fy(21.5)); hw0, hw1 = 26.3, float(fx(26.3))
@@ -67,7 +115,7 @@ def warp_images(folder, out):
     for k, s in (('old', 1), ('orqa', -1)): im = Image.open(f'{folder}/oyna-{k}.webp').convert('RGB'); go(im, col(im.width, s), row(im.height)).save(f'{out}/oyna-{k}.webp', quality=88)
     im = Image.open(f'{folder}/oyna-yon.webp').convert('RGB'); n = im.width; z = inv(fz, -6.4, 6.4, 7 - 14 * (np.arange(n) + .5) / n); go(im, .5 - z / 12.8, row(im.height)).save(f'{out}/oyna-yon.webp', quality=88)
     im = Image.open(f'{folder}/ao.webp').convert('RGB'); r = Image.new('RGB', im.size, 'white')
-    for k, s in ((0, 1), (1, -1)): p = im.crop((0, 645 * k, 1578, 645 * k + 645)); r.paste(go(p, col(1578, s), row(645)), (0, 645 * k))
+    for k, s in ((0, 1), (1, -1)): p = im.crop((0, 645 * k, 1578, 645 * k + 645)); p = go(p, col(1578, s), row(645)); p = p if k == 0 else Image.fromarray(np.where(np.arange(645)[:, None, None] < 645 * (1 - 4 / H1), 235, np.asarray(p)).astype('uint8')); r.paste(p, (0, 645 * k))  # ko'cha tomonda yuqori qavatlar tartibi o'zgargan
     r.save(f'{out}/ao.webp', quality=88); print('balandlik', H1, 'yarim en', hw1)
 if __name__ == '__main__':
     import sys; warp_images(*sys.argv[1:3])

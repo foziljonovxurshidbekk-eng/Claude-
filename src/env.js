@@ -3,6 +3,7 @@ import * as T from 'three';
 import { M, setRoomNight } from './kit.js';
 import { lampShade } from './furniture.js';
 import { lampMat, leafMats, cityLit } from './site.js';
+import { townMats } from './town.js';
 
 export const TIMES = {
   morning: { label: 'Tong', az: 100, el: 17, sun: '#ffd2a0', i: 3.0, top: '#5f92c4', hor: '#f3d9bd', amb: 1.0, night: 0, exp: 1.2 },
@@ -62,7 +63,7 @@ export function buildEnv(scene, renderer) {
     fragmentShader: 'uniform float op; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(1.,1.,1.,op*.9*smoothstep(.5,.2,d)); }' }));
   for (const m of [rain, snow]) { m.frustumCulled = false; scene.add(m); }
 
-  const snowy = [M.grass, M.paving, M.roof, M.asphalt, cityLit, ...leafMats].map((m, i) => ({ m, c: m.color.clone(), map: m.map, k: [1, 0.8, 1, 0.35, 0.95, 0.6, 0.6, 0.6, 0.6][i] }));
+  const snowy = [M.grass, M.paving, M.roof, M.asphalt, cityLit, ...leafMats, ...townMats].map((m, i) => ({ m, c: m.color.clone(), map: m.map, k: [1, 0.8, 1, 0.35, 0.95, 0.6, 0.6, 0.6, 0.6, 0.95, 0.95, 0.35][i] }));
   const white = C('#f4f7fa');
 
   const calc = (time, wx) => {
@@ -79,7 +80,7 @@ export function buildEnv(scene, renderer) {
     scene.fog.color.copy(cur.hor); scene.fog.density = cur.fog; renderer.toneMappingExposure = cur.exp; night = cur.night;
     setRoomNight(Math.max(0.3 * (1 - night), night)); lampShade.emissiveIntensity = 2.2 * night; lampMat.emissiveIntensity = 3.5 * night;
     for (const q of snowy) q.m.color.copy(q.c).lerp(white, q.k * cur.snow).multiplyScalar(q.m === M.paving || q.m === M.asphalt ? 1 - 0.3 * cur.rain : 1);
-    if (cur.snow > 0.5 !== (M.grass.map === null)) for (const q of [snowy[0]]) { q.m.map = cur.snow > 0.5 ? null : q.map; q.m.needsUpdate = true; }
+    if (cur.snow > 0.5 !== (M.grass.map === null)) for (const q of [snowy[0], snowy[4], snowy[9], snowy[10]]) { if (q === snowy[9]) q.m.vertexColors = cur.snow <= 0.5; q.m.map = cur.snow > 0.5 ? null : q.map; q.m.needsUpdate = true; }
     M.asphalt.roughness = 0.95 - 0.6 * cur.rain; M.paving.roughness = 0.85 - 0.5 * cur.rain;
     ground.material.color.copy(cur.hor).multiplyScalar(0.45);
   }

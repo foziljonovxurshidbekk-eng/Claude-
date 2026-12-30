@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { M, canvasTex } from './kit.js';
 import { baked, flat, geo, faceted } from './tex.js';
+import { buildTown } from './town.js';
 import { SHIFT, parkedCars, extraLines } from './parking.js';
 
 const S = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.85, ...o });
@@ -60,8 +61,9 @@ export async function buildSite(scene) {
   const inst = D.site.inst, parts = (d) => Object.entries(d).map(([k, v]) => [flatGeo(geo(v)), NAMES[k]]);
   const light = (lods, step, grow) => [...lods, lods.at(-1).filter(([, m]) => m !== trunk).map(([g, m]) => [thin(g, step, grow), m])];
   const tree = (d) => { const wood = d.tana ? [[flatGeo(geo(d.tana)), trunk]] : []; return [0, 1, 2].map((q) => [...wood, ...Object.entries(d).filter(([k]) => k.endsWith(`|${q}`)).map(([k, v]) => [leaves(geo(v)), NAMES[k.split('|')[0]]])]); };
+  const far = light(tree(D.Daraxt1), 8, 2.5).at(-1), town = await buildTown(scene, far); // atrofdagi real mahalla
   for (const n of [0, 1, 2, 3]) place(inst[`Daraxt${n}`], light(tree(D[`Daraxt${n}`]), 3, 1.7), { at: [24, 75, 190] });
-  place(inst.Terak, light(tree(D.Terak), 5, 2.1), { shadow: false, at: [35, 80, 130] }); place(inst.Buta, tree(D.Buta), { at: [24, 80] }); place(inst.Chiroq, [parts(D.Chiroq)]); place(inst.Oriq, [parts(D.Oriq)]);
+  place(town.terak, light(tree(D.Terak), 5, 2.1), { shadow: false, at: [35, 80, 130] }); place(inst.Buta, tree(D.Buta), { at: [24, 80] }); place(inst.Chiroq, [parts(D.Chiroq)]); place(inst.Oriq, [parts(D.Oriq)]);
   // Parkovka: mashinalar faqat chiziqlar ichida, yetishmagan chiziqlar qo'shiladi
   const parked = parkedCars(), lines = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(extraLines().flatMap(([a, b, c, d]) => [a, b, c, a, c, d].flatMap(([x, y]) => [x, 0.015, -y])), 3));
   const lineMesh = new T.Mesh(flatGeo(lines.setIndex([...Array(lines.attributes.position.count).keys()])), NAMES.chiziq); lineMesh.receiveShadow = true; root.add(lineMesh);
@@ -74,7 +76,7 @@ export async function buildSite(scene) {
   return {
     parked, detail: 1, // sekin videokartada kamayadi: qalin barglar faqat yaqinda chiziladi
     update(dt, cam, night, hor) {
-      wt.value += dt; pool.opacity = 0.42 * night; pools.visible = night > 0.02; hillMat.color.copy(hor).multiplyScalar(0.8);
+      wt.value += dt; town.setNight(night); pool.opacity = 0.42 * night; pools.visible = night > 0.02; hillMat.color.copy(hor).multiplyScalar(0.8);
       for (const l of lod) { const d = cam.position.distanceTo(l.c) / this.detail, k = l.at.filter((q) => d >= q).length; l.sets.forEach((q, i) => q.forEach((m) => { m.visible = i === k; })); }
     },
   };

@@ -1,7 +1,7 @@
 """Maketdagi binoni (Blok) va brend yozuvlarini chiqaradi (moslash.py: chizma o'lchami, 5 qavat), hamda derazalar ko'rinishi va soya (AO) xaritasini."""
 import bpy,sys,json,base64,collections,re,os,math
 import numpy as np
-sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from moslash import adapt
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from moslash import adapt, street, extra
 SRC,OUT=sys.argv[1:3]; W=set(sys.argv[3].split(','))
 bpy.ops.wm.open_mainfile(filepath=SRC,use_scripts=False); sc=bpy.context.scene; dg=bpy.context.evaluated_depsgraph_get()
 def tris(o):
@@ -22,12 +22,25 @@ if 'geo' in W:
     for o in objs:
         v,t,mi,nm=tris(o)
         if o.name.startswith('belgi_') and v[:,0].mean()<-30: continue
-        v,keep,old=adapt(o.name,v,t); ok=keep[t[:,0]]; t,mi=t[ok],mi[ok]
-        if any(m=='oyna' for m in nm): vq=old[t[[nm[min(k,len(nm)-1)]=='oyna' for k in mi]]].reshape(-1,36); OY.extend([[round(float(r.min()),3),round(float(r.max()),3)] for r in vq])
+        src=v; v,keep,old=adapt(o.name,v,t); ok=keep[t[:,0]]; t,mi=t[ok],mi[ok]
+        if o.name.startswith('belgi_') and src[:,0].mean()<-30: continue
+        if not len(t): n+=o.name.startswith('belgi_'); continue
+        parts=[(np.arange(len(t)),v)] if o.name.startswith(('belgi_','dokon')) else street(o.name,v.copy(),t)
+        if o.name.startswith('belgi_') and v[:,1].mean()>0:
+            c=(v[:,0].min()+v[:,0].max())/2
+            if 10<abs(c)<15: s=12.515*np.sign(c); v[:,0]=s+(v[:,0]-s)*.72; v[:,2]=3.15+(v[:,2]-3.42)*.72
+        T0,M0,X0=t,mi,v[:,0]
+        if not parts: continue
+        t=np.concatenate([T0[a]+q*len(v) for q,(a,_) in enumerate(parts)]); mi=np.concatenate([M0[a] for a,_ in parts])
+        old=np.tile(old,len(parts)); oldx=np.tile(X0,len(parts)); v=np.concatenate([b for _,b in parts])
+        if any(m=='oyna' for m in nm):
+            sel=t[[nm[min(k,len(nm)-1)]=='oyna' for k in mi]]
+            OY.extend([[round(float(f),3) for f in (a.min(),a.max(),b.min(),b.max())] for a,b in zip(old[sel].reshape(-1,36),oldx[sel].reshape(-1,36))])
         n+=o.name.startswith('belgi_')
         for k in np.unique(mi):
             tt=t[mi==k]; use,inv=np.unique(tt,return_inverse=True); key=nm[min(k,len(nm)-1)]
             e=g[key]; e[1].append(inv.reshape(-1,3)+e[2]); e[0].append(v[use]); e[2]+=len(use)
+    for key,v,t in extra(): e=g[key]; e[1].append(t+e[2]); e[0].append(v); e[2]+=len(v)
     out={k:pack(np.concatenate(a),np.concatenate(b)) for k,(a,b,_) in g.items()}; out['oyna']['v']=OY; assert len(OY)*12==out['oyna']['n']; json.dump(out,open(OUT+'/bino.json','w'),separators=(',',':')); print('belgi',n,{k:v['n'] for k,v in out.items()})
     print('chiroqlar',[(o.name,o.data.type,o.data.energy) for o in B.all_objects if o.type=='LIGHT'])
 def setup(w,h):

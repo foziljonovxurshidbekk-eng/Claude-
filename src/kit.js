@@ -111,5 +111,5 @@ export function addBalcony(b, { r: [x, z, w, d], loggia }, fin = 0) {
   const rail = (x1, z1, x2, z2) => { const h = z1 === z2, L = h ? x2 - x1 : z2 - z1, n = Math.round(L / 0.139); b.box(M.iron, h ? L : 0.05, 0.05, h ? 0.05 : L, (x1 + x2) / 2, 1.08, (z1 + z2) / 2); b.box(M.iron, h ? L : 0.03, 0.03, h ? 0.03 : L, (x1 + x2) / 2, 0.08, (z1 + z2) / 2); for (let i = 0; i <= n; i++) b.box(M.iron, 0.02, 1, 0.02, h ? x1 + (L * i) / n : x1, 0.56, h ? z1 : z1 + (L * i) / n); };
   rail(x + 0.03, ze, x + w - 0.03, ze);
   if (!loggia) for (const s of [x + 0.03, x + w - 0.03]) rail(s, z + 0.03, s, z + d - 0.03);
-  if (fin) for (let i = 0; i < 5; i++) b.box(M.deck, 0.075, 2.8, 0.14, fin < 0 ? x + 0.078 + i * 0.24 : x + w - 0.078 - i * 0.24, 1.4, ze + out * 0.09); // maketdagidek: 5 ta, qadami 24 sm
+  for (let i = 0; i < Math.abs(fin); i++) b.box(M.deck, 0.075, 2.8, 0.14, fin < 0 ? x + 0.08 + i * 0.24 : x + w - 0.08 - i * 0.24, 1.4, ze + out * 0.09); // fin: soni, ishorasi — qaysi chetda (- chap, + o'ng)
 }

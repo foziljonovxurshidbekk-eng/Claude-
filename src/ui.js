@@ -83,7 +83,7 @@ export function mountUI(app) {
     $('foot').innerHTML = uz(`<div class="head">${head}</div><div class="facts">${facts}</div><div class="tools">${tools}</div>`);
 
     const S = $('sky'); S.hidden = !sky;
-    if (sky) S.innerHTML = uz(`<div role="group" aria-label="Kun vaqti">${Object.entries(TIMES).map(([k, v]) => round(`time:${k}`, I[k], v.label, env.time === k)).join('')}</div><div role="group" aria-label="Ob-havo">${Object.entries(WEATHER).map(([k, v]) => round(`wx:${k}`, I[k], v.label, env.weather === k)).join('')}</div>`);
+    if (sky) S.innerHTML = uz(`<div role="group" aria-label="Kun vaqti">${Object.entries(TIMES).map(([k, v]) => round(`time:${k}`, I[k], v.label, env.time === k)).join('')}</div><div role="group" aria-label="Ob-havo">${Object.entries(WEATHER).map(([k, v]) => round(`wx:${k}`, I[k], v.label, env.weather === k)).join('')}</div><small>Atrof: © OpenStreetMap, Overture Maps, Microsoft (ODbL)</small>`);
 
     const D = $('dock'); D.hidden = !dock;
     if (dock === 'info') {
