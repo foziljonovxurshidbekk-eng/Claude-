@@ -51,7 +51,8 @@ function wood(q, count) {
 /** Uch-to'rt zichlikdagi nusxa: [[geo, material], ...] ro'yxatlari, yaqindan uzoqqa. */
 export function plant(D, name, steps) {
   const d = D[name], leaf = leafMats[OF[name]], w = d.tana ? [[wood(d.tana, d.yaqin), bark], [wood(d.tana, d.uzoq), bark]] : null;
-  return steps.map(([step, grow], i) => [...(w && !(i === steps.length - 1 && name === 'Terak') ? [w[i ? 1 : 0]] : []), [cards(d.barg, step, grow), leaf]]);
+  const h = d.barg.lo[1] + d.barg.s[1] * 0.45, stick = [new T.CylinderGeometry(0.07, 0.15, h, 5, 1, true).translate(0, h / 2, 0), bark]; // uzoqda shox-shabba ko'rinmaydi: oddiy tana (10 ta uchburchak)
+  return steps.map(([step, grow], i) => [...(w && !(i === steps.length - 1 && name === 'Terak') ? [i === steps.length - 1 ? stick : w[i ? 1 : 0]] : []), [cards(d.barg, step, grow), leaf]]);
 }
 
 // --- yer: o't va tuproq aralashmasi, takror ko'rinmasligi uchun ikki o'lchamda va yirik dog'lar bilan
