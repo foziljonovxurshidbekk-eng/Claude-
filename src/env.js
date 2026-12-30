@@ -25,6 +25,13 @@ const mix = (a, b, k) => a + (b - a) * k;
 export function buildEnv(scene, renderer) {
   const sun = new T.DirectionalLight('#fff', 3); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   const wide = sun.clone(); wide.shadow.autoUpdate = false; wide.intensity = 0; wide.shadow.normalBias = 0.12; Object.assign(wide.shadow.camera, { left: -440, right: 440, top: 440, bottom: -440, near: 1, far: 1500 }); wide.target.position.set(20, 0, 0); scene.add(wide, wide.target); // butun hudud soyasi: faqat quyosh siljiganda hisoblanadi
+  // Yaqin soya ikki xaritada. sun: bino, daraxt, mebel — saqlanadi, faqat biror narsa o'zgarganda qayta chiziladi. live: mashina va odamlar — doim yangilanadi.
+  const live = sun.clone(); sun.shadow.autoUpdate = live.shadow.autoUpdate = false; live.intensity = 0; live.shadow.mapSize.set(2048, 2048); scene.add(live, live.target);
+  const hidden = [], movers = () => scene.children.filter((o) => o.userData.mover);
+  const only = (light, moving) => { const base = light.shadow.updateMatrices; light.shadow.updateMatrices = function (...a) { const m = movers(); for (const o of m) o.castShadow = moving; if (moving) for (const o of scene.children) if (o.visible && !o.userData.mover) { o.visible = false; hidden.push(o); } return base.apply(this, a); }; };
+  only(sun, false); only(wide, false); only(live, true); // tartib muhim: live oxirida
+  scene.onAfterRender = () => { while (hidden.length) hidden.pop().visible = true; };
+  let busy = 0, stale = true, n = 0; const aim = (l, d) => { l.target.position.copy(focus.c); l.position.copy(uni.dir.value).multiplyScalar(d).add(focus.c); };
   scene.fog = new T.FogExp2('#cfe2ee', 0.0015);
   const uni = { top: { value: C('#3b7dc2') }, hor: { value: C('#cfe2ee') }, sunC: { value: C('#fff') }, dir: { value: new T.Vector3(0, 1, 0) }, cloud: { value: 0.3 }, night: { value: 0 }, t: { value: 0 } };
   const dome = new T.Mesh(new T.SphereGeometry(2300, 48, 24), new T.ShaderMaterial({
@@ -43,7 +50,7 @@ export function buildEnv(scene, renderer) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
-  })); dome.renderOrder = -1; dome.frustumCulled = false; scene.add(dome);
+  })); dome.renderOrder = 2; /* osmon oxirida: faqat ochiq qolgan joyi hisoblanadi */ dome.frustumCulled = false; scene.add(dome);
 
   // muhit aksi (shisha va yoritish uchun)
   const pm = new T.PMREMGenerator(renderer), envScene = new T.Scene(), dome2 = new T.Mesh(dome.geometry, dome.material); envScene.add(dome2);
@@ -95,6 +102,8 @@ export function buildEnv(scene, renderer) {
     set(t, w) { time = t ?? time; wx = w ?? wx; from = cur; k = 0; },
     /** Soyani diqqat markaziga qaratadi: xonadonda aniqroq soya. */
     focus(c, r) { goal.c.copy(c); goal.r = r; },
+    /** Soya tashlaydigan narsa o'zgardi: sec soniya davomida qayta hisoblanadi, keyin yana saqlanadi. */
+    touch(sec = 0, all = false) { stale = true; busy = Math.max(busy, clock + sec); if (all) wide.shadow.needsUpdate = true; },
     update(dt, cam, precip) {
       clock += dt; uni.t.value = clock; dome.position.copy(cam.position);
       if (k < 1) {
@@ -102,8 +111,11 @@ export function buildEnv(scene, renderer) {
         for (const p in to) n[p] = to[p].isColor ? from[p].clone().lerp(to[p], e) : mix(from[p], to[p], e); cur = n; apply();
         if (k === 1 || ++frame % 12 === 0) { bake(); wide.shadow.needsUpdate = true; }
       }
-      if (focus.r !== goal.r || !focus.c.equals(goal.c)) { focus.r = goal.r; focus.c.copy(goal.c); const s = sun.shadow.camera; s.left = s.bottom = -focus.r; s.right = s.top = focus.r; s.near = 1; s.far = 700; s.updateProjectionMatrix(); }
-      sun.target.position.copy(focus.c); sun.position.copy(uni.dir.value).multiplyScalar(330).add(focus.c); wide.position.copy(uni.dir.value).multiplyScalar(750).add(wide.target.position); if (clock < 0.5) wide.shadow.needsUpdate = true;
+      if (focus.r !== goal.r || !focus.c.equals(goal.c)) { focus.r = goal.r; focus.c.copy(goal.c); stale = true; for (const l of [sun, live]) { const s = l.shadow.camera; s.left = s.bottom = -focus.r; s.right = s.top = focus.r; s.near = 1; s.far = 700; s.updateProjectionMatrix(); } }
+      aim(sun, 330); aim(live, 330); wide.position.copy(uni.dir.value).multiplyScalar(750).add(wide.target.position); if (clock < 0.5) wide.shadow.needsUpdate = true;
+      const move = k < 1 || clock < busy; n++; if (move) stale = true;
+      if (stale && (!move || n % 3 === 0)) { sun.shadow.needsUpdate = true; stale = move; }
+      if (n % 2 === 0 || stale) live.shadow.needsUpdate = true;
       for (const [m, v] of [[rain, cur.rain], [snow, cur.snow]]) { const u = m.material.uniforms, q = precip ? v : 0; u.op.value += (q - u.op.value) * Math.min(1, dt * 3); u.t.value = clock; u.c.value.copy(cam.position); m.visible = u.op.value > 0.02; }
     },
   };

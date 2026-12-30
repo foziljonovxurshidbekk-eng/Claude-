@@ -31,7 +31,7 @@ export async function buildCrowd(scene, people) {
       const gg = new T.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) gg.setAttribute(n, a); gg.setAttribute('an', an); gg.setIndex(new T.BufferAttribute(new Uint16Array(bytes(idx)), 1));
       const t = loader.load(urls[`./odam/${name}-${k}.webp`]); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; const cut = k === 'opacity' ? { alphaTest: 0.35, side: T.DoubleSide } : {};
       const mesh = new T.InstancedMesh(gg, skinned(roomLit(new T.MeshStandardMaterial({ map: t, roughness: k === 'head' ? 0.6 : 0.85, ...cut })), pose), MAX); mesh.instanceMatrix = mx; mesh.customDepthMaterial = skinned(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: k === 'opacity' ? t : null, ...cut }), pose);
-      mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; scene.add(mesh); return mesh;
+      mesh.castShadow = mesh.receiveShadow = mesh.userData.mover = true; mesh.frustumCulled = false; scene.add(mesh); return mesh;
     });
     return { d, an, mx, parts, stride: { walk: d.anim.walk.dist, dur: d.anim.walk.dur, idle: d.anim.idle.dur } };
   }));

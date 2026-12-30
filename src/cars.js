@@ -46,7 +46,7 @@ export async function buildCars(scene, list) {
   };
   for (const M of models) { part(M, 'mid'); part(M, 'far'); }
   // soyani doim yengil shakl beradi
-  const shade = models.map((M) => M.lod.far.map((f) => { const s = new T.InstancedMesh(f.geometry, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), Math.max(1, M.n)); s.castShadow = true; s.frustumCulled = false; scene.add(s); return s; }));
+  const shade = models.map((M) => M.lod.far.map((f) => { const s = new T.InstancedMesh(f.geometry, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), Math.max(1, M.n)); s.castShadow = s.userData.mover = true; s.frustumCulled = false; scene.add(s); return s; }));
   // to'liq shakllar sahna ochilgach yuklanadi, kutib turish shart emas
   const full = get('near').then(() => { for (const M of models) part(M, 'near'); });
 

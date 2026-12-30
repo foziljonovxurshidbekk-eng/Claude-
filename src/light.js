@@ -33,7 +33,11 @@ T.ShaderChunk.lights_fragment_maps += `
 { const c = T.ShaderChunk.lights_fragment_begin, call = c.match(/\t\tdirectionalLightShadow = directionalLightShadows\[ i \];\n.*?;\n/)[0];
   const sh = (n) => `getShadow( directionalShadowMap[ ${n} ], directionalLightShadows[ ${n} ].shadowMapSize, 1., directionalLightShadows[ ${n} ].shadowBias, directionalLightShadows[ ${n} ].shadowRadius, vDirectionalShadowCoord[ ${n} ] )`;
   T.ShaderChunk.lights_fragment_begin = c.replace(call, `\t\t#if UNROLLED_LOOP_INDEX == 0 && NUM_DIR_LIGHT_SHADOWS > 1
-\t\tif (receiveShadow) { vec2 sq = abs(vDirectionalShadowCoord[ 0 ].xy / vDirectionalShadowCoord[ 0 ].w - .5); directLight.color *= max(sq.x, sq.y) < .49 ? ${sh(0)} : ${sh(1)}; }
+\t\tif (receiveShadow) { vec2 sq = abs(vDirectionalShadowCoord[ 0 ].xy / vDirectionalShadowCoord[ 0 ].w - .5); directLight.color *= max(sq.x, sq.y) < .49 ? ${sh(0)} : ${sh(1)};
+\t\t#if NUM_DIR_LIGHT_SHADOWS > 2
+\t\tfloat ly = cameraPosition.y - (vec4(vViewPosition, 0.) * viewMatrix).y; if (max(sq.x, sq.y) < .49 && (ly < 3.2 || ly > roomY.x)) directLight.color *= ${sh(2)}; // mashina va odam soyasi faqat yerda va ochiq xonada
+\t\t#endif
+\t\t}
 \t\t#endif\n`).replace('\t\tRE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );\n\n\t}\n\t#pragma unroll_loop_end\n', (m, at, all) => (all.lastIndexOf('directionalLights[ i ]', at) > 0 ? m.replace('\t\tRE_Direct', '\t\t#if UNROLLED_LOOP_INDEX == 0\n\t\tRE_Direct').replace(');\n', ');\n\t\t#endif\n') : m)); }
 
 // HAVO: loyihadan uzoqlashgan sari hamma narsa tumanga singib ketadi (2-xarita chegarasidan narisi chizilmaydi). Quyosh tomonda tuman iliq va yorug'.
