@@ -17,10 +17,11 @@ export const townMats = [roof, yard, road];
 export async function buildTown(scene, tree) {
   const D = (await import('./maket/atrof.json')).default, root = new T.Group(), cells = new Map(), col = new T.Color(); scene.add(root);
   for (const [k, m] of [['hovli', yard], ['temir', rail], ['yol', road]]) if (D[k]) { const q = new T.Mesh(faceted(geo(D[k])), m); q.receiveShadow = true; root.add(q); }
-  for (const [h10, hip, ...q] of D.bino) {
+  for (const [h10, flag, ...q] of D.bino) {
+    const hip = flag % 2, own = flag >> 1; // own: suratda ko'ringan tom rangi
     const n = q.length / 2, P = Array.from({ length: n }, (_, i) => [q[i * 2] / 10, q[i * 2 + 1] / 10]), h = h10 / 10, key = `${Math.floor(P[0][0] / 300)},${Math.floor(P[0][1] / 300)}`;
     if (!cells.has(key)) cells.set(key, { w: [], wu: [], wc: [], r: [], rc: [] }); const c = cells.get(key), blind = h < 2.6, u0 = Math.floor(R() * 4) * 0.25, v0 = Math.floor(R() * 4) * 0.25;
-    const wc = col.set(WALLS[Math.floor(R() * WALLS.length)]).toArray(), rc = col.set(ROOFS[Math.floor(R() * ROOFS.length)]).toArray();
+    const wc = col.set(WALLS[Math.floor(R() * WALLS.length)]).toArray(), rc = col.set(own ? ['#b5413c', '#c9838a', '#d8d3c8'][own - 1] : ROOFS[Math.floor(R() * ROOFS.length)]).toArray();
     P.forEach(([x, z], i) => { // devor: derazalar soni devor uzunligiga yaxlitlanadi
       const [X, Z] = P[(i + 1) % n], L = Math.hypot(X - x, Z - z), a = blind ? 0 : Math.round(L / 3) / 4, b = blind ? 0 : Math.max(1, Math.floor(h / 3)) / 4, s = a ? 1 : 0;
       c.w.push(x, 0, z, x, h, z, X, 0, Z, X, 0, Z, x, h, z, X, h, Z); c.wu.push(...[0, 0, 0, b, a, 0, a, 0, 0, b, a, b].map((v, k) => (s ? v : 0) + (k % 2 ? v0 : u0))); for (let k = 0; k < 6; k++) c.wc.push(...wc);
