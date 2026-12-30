@@ -17,6 +17,13 @@ export function interior(unit) {
   const furniture = furnish(plan); g.add(furniture);
   g.position.set(slot.x, 0, slot.z);
 
+  // Har xonaga chiroq; uzun xonaga bir nechta
+  const lamps = [];
+  for (const q of netRooms(plan)) {
+    const nx = Math.max(1, Math.round(q.w / 3.6)), nz = Math.max(1, Math.round(q.d / 3.6));
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) lamps.push({ x: q.x + (q.w * (i + 0.5)) / nx, z: q.z + (q.d * (j + 0.5)) / nz, r: [q.x, q.z, q.x + q.w, q.z + q.d] });
+  }
+
   // O'lcham chiziqlari va yozuvlari
   const pts = [], labels = [], y = CUT + 0.1;
   const seg = (x1, z1, x2, z2) => {
@@ -36,8 +43,10 @@ export function interior(unit) {
   seg(-0.95, -0.15, -0.95, plan.d + 0.15); dim(plan.d + 0.3, -0.95, plan.d / 2);
   const lines = new T.LineSegments(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pts, 3)), dimMat);
   lines.renderOrder = 10; g.add(lines);
-  return { group: g, furniture, lines, labels };
+  return { group: g, furniture, lines, labels, lamps };
 }
+
+export const CORE_LAMPS = [{ x: 13, z: 2.5, r: [12, 0, 16, 7] }, { x: 14, z: 6, r: [12, 0, 16, 7] }, { x: 12, z: 7.7, r: [10, 7, 18, 8.4] }, { x: 16, z: 7.7, r: [10, 7, 18, 8.4] }];
 
 export function coreInterior() {
   const b = new Batch();

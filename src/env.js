@@ -1,6 +1,7 @@
 // Kun vaqti va ob-havo: osmon, quyosh, tuman, yomg'ir, qor
 import * as T from 'three';
-import { M } from './kit.js';
+import { M, setRoomNight } from './kit.js';
+import { lampShade } from './furniture.js';
 import { lampMat, leafMats, cityLit } from './site.js';
 
 export const TIMES = {
@@ -76,7 +77,7 @@ export function buildEnv(scene, renderer) {
     sun.color.copy(cur.sun); sun.intensity = cur.i; hemi.color.copy(cur.hor).lerp(cur.top, 0.3).lerp(C('#fff'), 0.35); hemi.intensity = cur.amb;
     uni.top.value.copy(cur.top); uni.hor.value.copy(cur.hor); uni.sunC.value.copy(cur.sun).multiplyScalar(Math.min(1, cur.i / 3)); uni.cloud.value = cur.cloud; uni.night.value = cur.dark;
     scene.fog.color.copy(cur.hor); scene.fog.density = cur.fog; renderer.toneMappingExposure = cur.exp; night = cur.night;
-    M.glassLit.emissiveIntensity = 1.5 * night; M.shopGlass.emissiveIntensity = 1.1 * night; lampMat.emissiveIntensity = 3.5 * night;
+    setRoomNight(night); lampShade.emissiveIntensity = 2.2 * night; M.glassLit.emissiveIntensity = 1.7 * night; M.shopGlass.emissiveIntensity = 1.1 * night; lampMat.emissiveIntensity = 3.5 * night;
     for (const q of snowy) q.m.color.copy(q.c).lerp(white, q.k * cur.snow).multiplyScalar(q.m === M.paving || q.m === M.asphalt ? 1 - 0.3 * cur.rain : 1);
     if (cur.snow > 0.5 !== (M.grass.map === null)) for (const q of [snowy[0]]) { q.m.map = cur.snow > 0.5 ? null : q.map; q.m.needsUpdate = true; }
     M.asphalt.roughness = 0.95 - 0.6 * cur.rain; M.paving.roughness = 0.85 - 0.5 * cur.rain;

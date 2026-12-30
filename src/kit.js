@@ -58,6 +58,29 @@ export const M = {
   paving: S('#fff', { map: paving }), grass: S('#fff', { map: grassT, roughness: 1 }), asphalt: S('#4d5053', { map: plaster, roughness: 0.95 }), line: S('#e8e8e4'),
 };
 
+// XONA CHIROQLARI: har bir chiroq faqat o'z xonasi ichini yoritadi, devordan tashqariga o'tmaydi.
+const MAXL = 48;
+const LU = { uLp: { value: Array.from({ length: MAXL }, () => new T.Vector3()) }, uLr: { value: Array.from({ length: MAXL }, () => new T.Vector4()) }, uLn: { value: 0 }, uLi: { value: 0 } };
+export const setRoomNight = (k) => { LU.uLi.value = k; };
+/** lamps: [{ p: Vector3 (dunyo), r: [xMin, zMin, xMax, zMax] }] */
+export function setRoomLamps(lamps) { LU.uLn.value = Math.min(MAXL, lamps.length); lamps.slice(0, MAXL).forEach((l, i) => { LU.uLp.value[i].copy(l.p); LU.uLr.value[i].set(...l.r); }); }
+export function roomLit(mat) {
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, LU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRoom;').replace('#include <project_vertex>', '#include <project_vertex>\nvRoom = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vRoom; uniform vec3 uLp[${MAXL}]; uniform vec4 uLr[${MAXL}]; uniform int uLn; uniform float uLi;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      if (uLi > .01) { vec3 wn = inverseTransformDirection(normal, viewMatrix); float e = 0.;
+        for (int i = 0; i < ${MAXL}; i++) { if (i >= uLn) break; vec4 r = uLr[i]; vec3 d = uLp[i] - vRoom;
+          if (vRoom.x < r.x - .05 || vRoom.z < r.y - .05 || vRoom.x > r.z + .05 || vRoom.z > r.w + .05 || d.y < -.6 || d.y > 2.9) continue;
+          float q = dot(d, d); e += (.16 + .95 * max(dot(wn, d) / sqrt(q + .01), 0.)) / (1. + .2 * q); }
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .8, .56) * e * uLi * 1.15; }`);
+  };
+  mat.customProgramCacheKey = () => 'room'; return mat;
+}
+for (const k of ['wall', 'wood', 'tile', 'hall', 'door', 'core', 'steel']) roomLit(M[k]);
+
 /** Quti: UV'lar metrda, shuning uchun teksturalar cho'zilmaydi. */
 export function box(w, h, d, x, y, z) {
   const g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv;

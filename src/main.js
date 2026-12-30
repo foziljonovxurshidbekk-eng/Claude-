@@ -4,11 +4,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BLOCK } from './plans.js';
 import { loadUnits, STATUS } from './data.js';
 import { buildBlocks } from './building.js';
-import { interior, coreInterior } from './interior.js';
+import { interior, coreInterior, CORE_LAMPS } from './interior.js';
 import { buildSite } from './site.js';
 import { buildLife } from './life.js';
 import { buildEnv } from './env.js';
-import { dispose } from './kit.js';
+import { dispose, setRoomLamps } from './kit.js';
 import { mountUI } from './ui.js';
 
 const canvas = document.getElementById('scene');
@@ -23,7 +23,7 @@ const { blocks, pickers } = buildBlocks(scene, units);
 const site = buildSite(scene), life = buildLife(scene, site), env = buildEnv(scene, renderer);
 
 // --- holat
-const state = { view: 'site', block: null, floor: null, unit: null, furniture: true, dims: false, rotate: true, filter: { rooms: null, free: false }, statuses: false };
+const state = { view: 'site', block: null, floor: null, unit: null, furniture: true, names: true, dims: false, rotate: true, filter: { rooms: null, free: false }, statuses: false };
 const IDLE = 60; let idle = 0, open = [], labels = [];
 const filterOn = () => state.filter.rooms !== null || state.filter.free;
 const matches = (u) => (state.filter.rooms === null || (state.filter.rooms === 0 ? u.kind === 'shop' : u.rooms === state.filter.rooms)) && (!state.filter.free || u.status === 'free');
@@ -49,14 +49,8 @@ function flyTo(target, radius, phi, theta, dur = 2.4) {
   controls.enabled = false; controls.autoRotate = false;
 }
 const rad = T.MathUtils.degToRad;
-// Panellar yopgan joyni hisobga olib, sahnani bo'sh maydon markaziga suradi
-let pad = { l: 0, r: 0 }, padNow = { l: 0, r: 0 };
-function measure() {
-  const W = innerWidth, wide = W > 900, el = (id) => { const e = document.getElementById(id); return e.hidden ? 0 : e.offsetWidth + 16; };
-  pad = wide ? { l: el('nav'), r: el('card') } : { l: 0, r: 0 };
-}
-function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); measure(); }
-const fit = (w, d) => { const usable = Math.max(320, innerWidth - pad.l - pad.r), usH = Math.max(300, innerHeight - 190), t = Math.tan(rad(camera.fov / 2)); const diag = Math.hypot(w, d); return Math.max((diag / 2 / t) * (innerHeight / usH) * 0.92, (diag / 2 / t) * (innerHeight / usable) * 1.0); };
+function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+const fit = (w, d) => { const t = Math.tan(rad(camera.fov / 2)), half = Math.hypot(w, d) / 2 / t; return Math.max(half * (innerHeight / Math.max(300, innerHeight - 120)) * 0.92, half / camera.aspect); };
 
 function clearOpen() { open.forEach((o) => dispose(o.group)); open = []; labels.forEach((l) => l.el.remove()); labels = []; }
 function addLabel(l, parent) { const el = document.createElement('div'); el.className = `lb lb-${l.type}`; if (l.sub) { el.append(l.text); const s = document.createElement('span'); s.textContent = l.sub; el.append(s); } else el.textContent = l.text; if (l.color) el.style.setProperty('--c', l.color); document.getElementById('labels').append(el); labels.push({ ...l, el, parent }); }
@@ -107,12 +101,13 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
     if (view === 'floor') holder.add(coreInterior());
     open.push({ group: holder, furniture: null, lines: null });
     holder.updateMatrixWorld(true);
+    const world = (l, o) => { const a = o.localToWorld(new T.Vector3(l.r[0], 0, l.r[1])), c = o.localToWorld(new T.Vector3(l.r[2], 0, l.r[3])); return { p: o.localToWorld(new T.Vector3(l.x, 2.25, l.z)), r: [Math.min(a.x, c.x), Math.min(a.z, c.z), Math.max(a.x, c.x), Math.max(a.z, c.z)] }; };
+    setRoomLamps([...open.flatMap((it) => (it.lamps ?? []).map((l) => world(l, it.group))), ...(view === 'floor' ? CORE_LAMPS.map((l) => world(l, holder)) : [])]);
   }
-  ui.render(); measure(); refreshMarks();
-  document.getElementById('labels').className = view === 'unit' ? (state.dims ? 'dims' : '') : '';
+  ui.render(); refreshMarks();
   applyToggles();
   const base = b ? (b.flip ? Math.PI : 0) : 0, d = same ? 1.6 : 2.6;
-  if (view === 'site') { flyTo(new T.Vector3(0, 4, 0), Math.max(150, 128 * Math.min(1.7, 1.5 / Math.max(0.6, (innerWidth - pad.l) / innerHeight))), rad(62), null, 3); env.focus(new T.Vector3(), 95); }
+  if (view === 'site') { flyTo(new T.Vector3(0, 4, 0), Math.max(132, 116 * Math.min(1.7, 1.5 / Math.max(0.6, camera.aspect))), rad(62), null, 3); env.focus(new T.Vector3(), 95); }
   else if (view === 'block') { flyTo(new T.Vector3(b.x, 8, b.z), 62, rad(66), base + (b.shops ? 0.55 : Math.PI + 0.55)); env.focus(new T.Vector3(b.x, 0, b.z), 48); }
   else if (view === 'floor') { flyTo(new T.Vector3(b.x, y, b.z), fit(BLOCK.w, BLOCK.d), rad(34), base + 0.25, d); env.focus(new T.Vector3(b.x, y, b.z), 26); }
   else { const c = unit.picker.getWorldPosition(new T.Vector3()); c.y = y + 0.8; flyTo(c, fit(unit.plan.w + (unit.plan.w < 9 ? 2.5 : 0.6), unit.plan.d + 0.6), rad(25), base + 0.2, d); env.focus(c, 14); }
@@ -121,7 +116,7 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
 function limits() { const u = state.view === 'unit' || state.view === 'floor'; pending = u ? { minD: 7, maxD: 70, maxP: rad(58) } : { minD: 30, maxD: 260, maxP: rad(84) }; controls.minDistance = 1; controls.maxDistance = 900; controls.maxPolarAngle = Math.PI; }
 function applyToggles() {
   for (const o of open) { if (o.furniture) o.furniture.visible = state.furniture; if (o.lines) o.lines.visible = state.view === 'unit' && state.dims; }
-  document.getElementById('labels').classList.toggle('dims', state.view === 'unit' && state.dims);
+  document.getElementById('labels').className = state.view === 'unit' ? `${state.dims ? 'dims' : ''} ${state.names ? '' : 'nonames'}` : '';
 }
 
 const app = {
@@ -137,15 +132,15 @@ const ui = mountUI(app);
 // --- sichqoncha va sensor
 const ray = new T.Raycaster(), ptr = new T.Vector2(); let down = null;
 function hit(e) { ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera); const h = ray.intersectObjects(pickers.filter((m) => { const u = m.userData.unit; return !((state.view === 'floor' || state.view === 'unit') && (u.block !== state.block || u.floor !== state.floor)); }))[0]; return h?.object.userData.unit ?? null; }
-canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; idle = 0; });
+canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, woke: ui.wasQuiet() && e.pointerType !== 'mouse' }; ui.closePanel(); });
 canvas.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse' || e.buttons || fly || state.view === 'unit') return;
   const u = hit(e); canvas.style.cursor = u ? 'pointer' : 'grab'; hover.visible = !!u; if (u) { wrapUnit(hover, u); hover.position.y += 0.02; if (state.view === 'floor') { hover.scale.y = 2.5; hover.position.y -= 0.35; } }
 });
-canvas.addEventListener('pointerup', (e) => { if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || fly) { down = null; return; } down = null; const u = hit(e); if (u && state.view !== 'unit') app.openUnit(u); });
+canvas.addEventListener('pointerup', (e) => { if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || fly || down.woke) { down = null; return; } down = null; const u = hit(e); if (u && state.view !== 'unit') app.openUnit(u); });
 canvas.addEventListener('pointerleave', () => { hover.visible = false; });
 for (const ev of ['pointerdown', 'wheel', 'keydown', 'touchstart']) addEventListener(ev, () => { idle = 0; }, { passive: true });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('drawing').open) ui.back(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('drawing').open && !ui.closePanel()) ui.back(); });
 addEventListener('resize', resize);
 
 // --- kadr
@@ -170,13 +165,11 @@ function step(dt) {
     if (idle > IDLE * 2 && state.view !== 'site') { document.getElementById('drawing').close(); app.home(); }
   }
   updateCut(dt);
-  for (const p of ['l', 'r']) padNow[p] += (pad[p] - padNow[p]) * Math.min(1, dt * 4);
-  camera.setViewOffset(innerWidth, innerHeight, -(padNow.l - padNow.r) / 2, 0, innerWidth, innerHeight);
   life.outdoor = env.outdoor; life.setNight(env.night); site.lights.forEach((l) => { l.intensity = 60 * env.night; });
   life.update(dt); env.update(dt, camera, state.view === 'site' || state.view === 'block');
   camera.updateMatrixWorld(); drawLabels(); renderer.render(scene, camera);
 }
-resize(); camera.position.set(-90, 120, 170); controls.target.set(0, 4, 0); go('site'); padNow = { ...pad };
+resize(); camera.position.set(-90, 120, 170); controls.target.set(0, 4, 0); go('site');
 let manual = false;
 renderer.setAnimationLoop((t) => { timer.update(t); if (!manual) step(Math.min(0.05, timer.getDelta())); });
 if (import.meta.env.DEV) window.__app = { app, renderer, camera, step(sec) { manual = true; const n = Math.ceil(sec / 0.05), r = renderer.render; renderer.render = () => {}; for (let i = 0; i < n - 1; i++) step(0.05); renderer.render = r; step(0.05); idle = 0; } };

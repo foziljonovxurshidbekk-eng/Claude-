@@ -3,7 +3,7 @@ import { BLOCK, SLOTS, CORE } from './plans.js';
 import { BLOCKS, PROJECT } from './data.js';
 import { Batch, M, addWall, addBalcony } from './kit.js';
 
-let s = 3; const lit = () => (s = (s * 16807) % 2147483647) / 2147483647 < 0.45;
+let s = 3; const lit = () => (s = (s * 16807) % 2147483647) / 2147483647 < 0.72;
 
 function floorMesh(b, f) {
   const k = new Batch(), H = BLOCK.h, shop = b.shops && f === 1;
@@ -15,7 +15,7 @@ function floorMesh(b, f) {
   });
   // Kirish (1-qavat) yoki zina derazasi
   const front = CORE.walls[0];
-  addWall(k, f === 1 ? { ...front, o: [{ t: 'shopdoor', c: 14, w: 2.2 }] } : front, 0, 0, H - 0.05, { mat: M.brick, lit, grow: 0.05 });
+  addWall(k, f === 1 ? { ...front, o: [{ t: 'shopdoor', c: 14, w: 2.2 }] } : front, 0, 0, H - 0.05, { mat: M.brick, lit: () => true, grow: 0.05 });
   if (f === 1) k.box(M.band, 4.4, 0.18, 2.2, 14, 2.95, -1.2).box(M.steel, 0.12, 2.9, 0.12, 12, 1.45, -2.1).box(M.steel, 0.12, 2.9, 0.12, 16, 1.45, -2.1);
   k.box(M.band, BLOCK.w + 0.42, 0.2, BLOCK.d + 0.42, 14, H - 0.1, 7);
   k.box(M.roof, BLOCK.w, 0.02, BLOCK.d, 14, H, 7); // qirqilganda ko'rinadigan plita
