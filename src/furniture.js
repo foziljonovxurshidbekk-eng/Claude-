@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roomLit } from './kit.js';
 const S = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.8, ...o });
 const F = {
@@ -29,7 +30,7 @@ const make = {
   rug(p) { p(F.rug, rb(2.4, 0.025, 1.6), 0, 0.02, 0); p(F.oak, cyl(0.38, 0.38, 0.05), 0, 0.38, 0); p(F.dark, cyl(0.04, 0.2, 0.36), 0, 0.19, 0); },
   kitchen(p, l = 3) { p(F.white, rb(l, 0.86, 0.6), 0, 0.43, 0); p(F.stone, rb(l + 0.02, 0.05, 0.63), 0, 0.89, 0); p(F.steel, rb(0.55, 0.03, 0.42), -l / 4, 0.92, 0); p(F.screen, rb(0.58, 0.02, 0.5), l / 5, 0.925, 0); p(F.steel, rb(0.65, 1.95, 0.64), l / 2 - 0.32, 0.98, 0); for (let i = 1; i < l / 0.6; i++) p(F.dark, rb(0.012, 0.76, 0.02), -l / 2 + i * 0.6, 0.45, 0.3); },
   table(p) { p(F.oak, rb(1.25, 0.05, 0.8), 0, 0.75, 0); for (const x of [-0.5, 0.5]) for (const z of [-0.3, 0.3]) p(F.dark, rb(0.05, 0.73, 0.05), x, 0.37, z); for (const x of [-0.3, 0.3]) for (const z of [-1, 1]) { p(F.warm, rb(0.42, 0.07, 0.42), x, 0.46, z * 0.58); p(F.warm, rb(0.42, 0.45, 0.05), x, 0.7, z * 0.78); p(F.dark, rb(0.3, 0.42, 0.3), x, 0.22, z * 0.58); } },
-  tub(p) { p(F.white, rb(1.35, 0.55, 0.75), 0, 0.28, 0); p(F.steel, rb(1.12, 0.02, 0.52), 0, 0.555, 0); },
+  tub(p, l = 1.35) { p(F.white, rb(l, 0.55, 0.75), 0, 0.28, 0); p(F.steel, rb(l - 0.23, 0.02, 0.52), 0, 0.555, 0); },
   toilet(p) { p(F.white, rb(0.38, 0.4, 0.5), 0, 0.2, 0.05); p(F.white, rb(0.4, 0.75, 0.16), 0, 0.38, -0.24); p(F.linen, rb(0.36, 0.04, 0.42), 0, 0.42, 0.09); },
   sink(p) { p(F.oak, rb(0.6, 0.5, 0.42), 0, 0.55, 0); p(F.white, rb(0.62, 0.1, 0.44), 0, 0.84, 0); p(F.steel, cyl(0.02, 0.02, 0.2), 0, 0.97, -0.1); },
   plant(p) { p(F.pot, cyl(0.2, 0.15, 0.36), 0, 0.18, 0); for (let i = 0; i < 7; i++) p(F.leaf, rb(0.1, 0.7, 0.24), Math.sin(i * 0.9) * 0.13, 0.7, Math.cos(i * 0.9) * 0.13, i * 0.9, 0.32); },
@@ -38,14 +39,16 @@ const make = {
   rack(p, l = 4) { for (const y of [0.2, 0.8, 1.4]) { p(F.steel, rb(l, 0.04, 0.45), 0, y, 0); for (let i = 0; i < l / 0.6 - 1; i++) p(goods[(i + Math.round(y * 5)) % 5], rb(0.42, 0.36, 0.34), -l / 2 + 0.4 + i * 0.6, y + 0.21, 0); } },
 };
 
+/** Xonadon mebeli: bir materialdagi hamma detallar bitta shaklga yig'iladi (tez chizilishi uchun). */
 export function furnish(plan) {
-  const g = new T.Group();
+  const g = new T.Group(), by = new Map(), o = new T.Object3D(), c = new T.Object3D(); o.add(c);
   for (const [t, x, z, a, l] of plan.furniture) {
-    const o = new T.Group(); o.position.set(x, 0.02, z); o.rotation.y = T.MathUtils.degToRad(a);
+    o.position.set(x, 0.02, z); o.rotation.y = T.MathUtils.degToRad(a);
     make[t]((mat, geo, px, py, pz, ry = 0, rx = 0) => {
-      const m = new T.Mesh(geo, mat); m.position.set(px, py, pz); m.rotation.set(rx, ry, 0, 'YXZ'); m.castShadow = m.receiveShadow = true; m.userData.shared = true; o.add(m);
+      c.position.set(px, py, pz); c.rotation.set(rx, ry, 0, 'YXZ'); o.updateMatrixWorld(true);
+      const k = geo.index ? geo.toNonIndexed() : geo.clone(); k.clearGroups(); k.applyMatrix4(c.matrixWorld); if (!by.has(mat)) by.set(mat, []); by.get(mat).push(k);
     }, l);
-    g.add(o);
   }
+  for (const [mat, list] of by) { const m = new T.Mesh(mergeGeometries(list), mat); m.castShadow = m.receiveShadow = true; g.add(m); list.forEach((k) => k.dispose()); }
   return g;
 }

@@ -1,26 +1,24 @@
-// Planirovka ma'lumotlarini tekshiradi — yangi chizma kiritilganda xatoni darrov ko'rsatadi.
+// Planirovkalarni AutoCAD chizmasidagi raqamlar bilan solishtiradi.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PLANS, SLOTS, mirror, netRooms, planArea, BLOCK } from './src/plans.js';
-
-for (const [id, p] of Object.entries(PLANS)) {
-  test(`${id}: xonalar planni to'liq qoplaydi`, () => {
-    const sum = p.list.reduce((s, q) => s + q.w * q.d, 0);
-    assert.ok(Math.abs(sum - p.w * p.d) < 1e-6, `${sum} != ${p.w * p.d}`);
+import { SECTIONS, FLOOR, HOUSE, mirror, partsArea, roomArea } from './src/plans.js';
+const all = SECTIONS.flatMap((s) => [...s.flats, ...s.shops].map((p) => [`${s.id}/${p.id}`, p]));
+const hit = (a, b, e = 0.02) => a[0] < b[0] + b[2] - e && b[0] < a[0] + a[2] - e && a[1] < b[1] + b[3] - e && b[1] < a[1] + a[3] - e;
+for (const [id, p] of all) {
+  test(`${id}: xonalar maydoni chizmadagi raqamga mos`, () => {
+    for (const q of p.list) if (q.area) assert.ok(Math.abs(partsArea(q) - q.area) < 0.55, `${q.n}: ${partsArea(q).toFixed(2)} / ${q.area}`);
+    if (p.kind === 'flat') assert.ok(Math.abs(p.list.reduce((s, q) => s + roomArea(q), 0) + p.balcony.area - p.total) < 0.051, 'jami');
   });
-  test(`${id}: teshiklar devor ichida va ustma-ust emas`, () => {
-    for (const v of p.walls) {
-      const h = v.z1 === v.z2, a = h ? v.x1 : v.z1, b = h ? v.x2 : v.z2; let e = a;
-      for (const o of [...v.o].sort((m, n) => m.c - n.c)) { assert.ok(o.c - o.w / 2 >= e - 1e-9 && o.c + o.w / 2 <= b + 1e-9, JSON.stringify([v, o])); e = o.c + o.w / 2; }
-    }
+  test(`${id}: xonalar devorga va bir-biriga kirmaydi`, () => {
+    const parts = p.list.flatMap((q) => q.parts.map((r) => [q.n, r]));
+    parts.forEach(([n, r], i) => { for (const w of p.walls) assert.ok(!hit(r, w) || Math.min(w[2], w[3]) < 0.07, `${n} ${r} devor ${w}`); parts.slice(i + 1).forEach(([m, s]) => assert.ok(!hit(r, s), `${n}/${m}`)); });
   });
-  test(`${id}: mebel plan ichida`, () => { for (const [t, x, z] of p.furniture) assert.ok(x > 0 && x < p.w && z > 0 && z < p.d, t); });
-  test(`${id}: aks ettirish maydonni saqlaydi`, () => {
-    const m = mirror(p); assert.ok(Math.abs(planArea(m) - planArea(p)) < 1e-6);
-    assert.deepEqual(netRooms(m).map((q) => q.area.toFixed(4)), netRooms(p).map((q) => q.area.toFixed(4)));
+  test(`${id}: mebel xona ichida, eshik oldi bo'sh`, () => {
+    for (const [t, x, z] of p.furniture) assert.ok(p.list.some((q) => q.parts.some(([a, b, w, d]) => x > a && x < a + w && z > b && z < b + d)), `${t} ${x} ${z}`);
   });
+  test(`${id}: har bir xonaga eshik bor`, () => { for (const q of p.list) assert.ok(p.opens.some((o) => ['door', 'entry', 'shopdoor'].includes(o.t) && q.parts.some((r) => hit([r[0] - 0.1, r[1] - 0.1, r[2] + 0.2, r[3] + 0.2], o.r, 0))) || q.n === 'Yashash xonasi', q.n); });
+  test(`${id}: ikki marta aks ettirish o'ziga qaytaradi`, () => assert.deepEqual(mirror(mirror(p)).walls, p.walls));
 }
-test("xonadonlar blokdan chiqmaydi va ustma-ust tushmaydi", () => {
-  const R = SLOTS.map((s) => [s.x, s.z, s.x + s.flat.w, s.z + s.flat.d]);
-  R.forEach((a, i) => { assert.ok(a[0] >= 0 && a[1] >= 0 && a[2] <= BLOCK.w && a[3] <= BLOCK.d + 1e-9); R.slice(i + 1).forEach((b) => assert.ok(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1])); });
-});
+test('blokdagi xonadonlar jami 288.2 m²', () => { for (const s of SECTIONS) assert.equal(s.flats.reduce((a, p) => a + p.total, 0).toFixed(1), '288.2'); });
+test('teshiklar devorga tushmaydi', () => { for (const k of ['flat', 'shop']) for (const o of FLOOR[k].opens) for (const w of FLOOR[k].walls) assert.ok(!hit(o.r, w), `${k} ${o.t} ${o.r} / ${w}`); });
+test('hammasi uy chegarasida', () => { for (const [, p] of all) assert.ok(p.x >= 0 && p.x + p.w <= HOUSE.w + 1e-6 && p.z + p.d <= HOUSE.top + 1e-6); });

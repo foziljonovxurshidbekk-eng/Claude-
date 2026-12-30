@@ -1,135 +1,154 @@
-// PLANIROVKALAR — barcha o'lchamlar metrda. Haqiqiy chizmalar kelganda faqat shu fayl almashadi.
-// x: chapdan o'ngga, z: yuqoridan pastga. Xona va devorlar devor O'QI bo'yicha beriladi,
-// toza (ichki) o'lchamlar devor qalinligi ayirilib avtomatik hisoblanadi.
-// Devor: w(x1,z1,x2,z2,tur,[teshiklar]); teshik: [tur, markaz koordinatasi, kenglik]
-// Mebel: [tur, x, z, burilish°, uzunlik?] — 0° da orqasi yuqoriga (z-) qaragan.
-const w = (x1, z1, x2, z2, k, o = []) => ({ x1, z1, x2, z2, k, o: o.map(([t, c, w]) => ({ t, c, w })) });
-const r = (n, x, z, w, d, f = 'wood') => ({ n, x, z, w, d, f });
+// PLANIROVKALAR — "Quvasoy" AutoCAD chizmalaridan (xonadonlar va do'konlar), hammasi metrda.
+// Koordinatalar A blok bo'yicha: x chapdan o'ngga (0…24.8), z hovli tomondan ko'chaga (0…16.4). B blok — ko'zgu aksi.
+// Devorlar chizmadagi kulrang to'rtburchaklarning o'zi: [x, z, kenglik, chuqurlik].
+const R = (x1, z1, x2, z2) => [x1, z1, +(x2 - x1).toFixed(3), +(z2 - z1).toFixed(3)];
+// Teshik: tur, to'rtburchak, {h: oshiq-moshiq qaysi uchda (0/1), s: qaysi tomonga ochiladi (-1/1), two: ikki tabaqali}
+const O = (t, x1, z1, x2, z2, o = {}) => ({ t, r: R(x1, z1, x2, z2), ...o });
+const room = (n, area, dims, f, ...parts) => ({ n, area, dims, f, parts });
 
-export const THICK = { ext: 0.3, party: 0.2, int: 0.12 };
+const COL = [0, 6, 9.4, 15, 18.4, 24.4].flatMap((x) => [1.2, 8.4, 14.8].map((z) => R(x, z, x + 0.4, z + 0.4)));
 
-const A = {
-  id: 'A', kind: 'flat', rooms: 3, title: '3 xonali', w: 12, d: 7,
-  list: [r('Yotoqxona', 0, 0, 3.6, 5.4), r('Bolalar xonasi', 3.6, 0, 3, 5.4), r('Oshxona-mehmonxona', 6.6, 0, 5.4, 5.4),
-    r('Hammom', 0, 5.4, 2.4, 1.6, 'tile'), r('Dahliz', 2.4, 5.4, 9.6, 1.6, 'hall')],
-  walls: [
-    w(0, 0, 12, 0, 'ext', [['win', 1.8, 1.8], ['win', 5.1, 1.6], ['french', 9.3, 2.4]]),
-    w(0, 0, 0, 7, 'ext', [['win', 3.9, 1.2]]),
-    w(0, 7, 12, 7, 'party'), w(12, 0, 12, 7, 'party', [['entry', 6.2, 1]]),
-    w(3.6, 0, 3.6, 5.4, 'int'), w(6.6, 0, 6.6, 5.4, 'int'),
-    w(0, 5.4, 12, 5.4, 'int', [['door', 3, 0.9], ['door', 5.9, 0.9], ['door', 9, 1.4]]),
-    w(2.4, 5.4, 2.4, 7, 'int', [['door', 6.2, 0.8]])],
-  balcony: { x: 7.6, w: 3.4, side: 'n' },
-  furniture: [['bed', 1.25, 2.1, 90], ['wardrobe', 3.2, 2.6, -90, 2.2], ['single', 4.75, 2.9, 90], ['desk', 6.2, 1.5, -90],
-    ['tv', 6.87, 3.2, 90], ['rug', 7.9, 3.2, 90], ['sofa', 9, 3.2, -90], ['kitchen', 11.55, 3.5, -90, 3], ['table', 10.6, 1.3, 0],
-    ['tub', 0.6, 6.2, 90], ['toilet', 1.45, 6.6, 180], ['sink', 1.5, 5.68, 0], ['cabinet', 7, 6.72, 180, 1.4], ['plant', 7, 0.55, 0]],
-};
+// ---------- 2–6-qavat ----------
+const FLAT_WALLS = [
+  [0, 1.6, 0.25, 6.5], [0, 7.8, 0.25, 8.4], [0, 8.8, 0.25, 14.8], [0.25, 5.76, 6.12, 5.88], [0.25, 11.18, 0.46, 11.3], [0.25, 11.64, 2.07, 11.77], [0.4, 1.2, 1.01, 1.45],
+  [0.4, 8.48, 6, 8.73], [0.4, 14.95, 1.31, 15.2], [1.05, 11.18, 1.98, 11.3], [1.85, 8.73, 1.98, 9.56], [1.85, 10.36, 1.98, 11.18], [1.85, 11.3, 1.98, 11.64], [2.3, 1.2, 4.3, 1.45],
+  [2.7, 14.95, 3.2, 15.2], [2.95, 15.2, 3.2, 16.15], [2.95, 16.15, 4.05, 16.4], [2.96, 11.64, 3.2, 11.77], [3.08, 10.44, 3.35, 10.56], [3.08, 10.56, 3.2, 11.64], [3.08, 11.77, 3.2, 14.95],
+  [4.25, 10.44, 6.55, 10.56], [4.68, 6.78, 6.12, 6.9], [4.68, 6.9, 4.8, 7.93], [4.68, 7.93, 6.12, 8.05], [4.68, 8.05, 4.8, 8.48], [5.35, 16.15, 7.4, 16.4], [5.71, 1.2, 6, 1.45], [6, 0, 7.25, 0.25],
+  [6, 0.25, 6.25, 1.2], [6, 1.6, 6.12, 4.44], [6, 4.44, 6.53, 4.56], [6, 8.05, 6.12, 8.4], [6.15, 15.2, 6.4, 16.15], [6.28, 10.56, 6.4, 14.8], [6.4, 8.48, 8.4, 8.73], [6.92, 6.78, 7.83, 6.9],
+  [7.43, 4.44, 9.56, 4.56], [7.75, 10.44, 9.56, 10.56], [7.83, 6.55, 8.4, 6.8], [7.83, 6.8, 8.08, 8.48], [8.56, 0, 9.8, 0.25], [8.71, 16.15, 9.8, 16.4], [9.4, 6.55, 9.8, 6.8], [9.56, 0.25, 9.8, 1.2],
+  [9.56, 1.6, 9.8, 6.55], [9.56, 8.8, 9.8, 14.8], [9.56, 15.2, 9.8, 16.15], [9.8, 1.2, 11.35, 1.45], [9.8, 8.48, 11.03, 8.73], [9.8, 14.95, 10.41, 15.2], [9.8, 10.03, 11.84, 10.09], [11.8, 14.95, 13.6, 15.2],
+  [12.03, 8.48, 15, 8.73], [12.8, 8.73, 12.92, 8.98], [12.8, 9.78, 12.92, 10.9], [12.92, 10.78, 15, 10.9], [12.8, 11.8, 12.92, 14.95], [13.45, 1.2, 15, 1.45], [13.64, 10.32, 14.1, 10.44], [13.64, 10.44, 13.76, 10.78],
+  [14.4, 14.95, 15, 15.2], [14.7, 10.32, 15, 10.44], [15, 0, 16.25, 0.25], [15, 0.25, 15.25, 1.2], [15, 1.6, 15.25, 6.55], [15, 6.55, 16.97, 6.8], [15, 8.8, 15.25, 14.8], [15, 15.2, 15.25, 16.15],
+  [15, 16.15, 16.11, 16.4], [15.25, 10.44, 17.06, 10.56], [16.4, 8.48, 18.4, 8.73], [16.72, 7.8, 16.97, 8.48], [16.97, 6.55, 17.2, 6.68], [17.4, 16.15, 19.45, 16.4], [17.55, 0, 18.8, 0.25],
+  [18.25, 10.44, 18.65, 10.56], [18.4, 6.55, 18.67, 6.68], [18.4, 15.2, 18.65, 16.15], [18.41, 10.56, 18.53, 14.8], [18.55, 0.25, 18.8, 1.2], [18.8, 1.2, 19.1, 1.45], [18.55, 1.6, 18.67, 6.55],
+  [18.8, 8.48, 24.4, 8.73], [19.55, 10.44, 21.72, 10.56], [19.57, 6.55, 21.72, 6.68], [20.5, 1.2, 22.5, 1.45], [20.75, 16.15, 21.85, 16.4], [21.6, 1.45, 21.72, 5.44], [21.6, 5.44, 21.86, 5.56], [21.6, 5.56, 21.72, 6.55],
+  [21.6, 10.56, 21.72, 11.64], [21.6, 11.64, 21.86, 11.77], [21.6, 11.77, 21.72, 14.95], [21.6, 14.95, 21.85, 15.2], [21.6, 15.2, 21.85, 16.15], [22.76, 5.44, 24.55, 5.56], [22.76, 11.64, 24.55, 11.77],
+  [22.83, 5.56, 22.95, 5.91], [22.83, 5.91, 23.75, 6.03], [22.83, 6.03, 22.95, 6.85], [22.83, 7.65, 22.95, 8.48], [22.83, 8.73, 22.95, 9.56], [22.83, 10.36, 22.95, 11.18], [22.83, 11.18, 23.75, 11.3],
+  [22.83, 11.3, 22.95, 11.64], [23.25, 14.95, 24.4, 15.2], [23.8, 1.2, 24.4, 1.45], [24.35, 5.91, 24.55, 6.03], [24.35, 11.18, 24.55, 11.3], [24.55, 1.6, 24.8, 8.4], [24.55, 8.8, 24.8, 14.8],
+].map((q) => R(...q));
 
-const B = {
-  id: 'B', kind: 'flat', rooms: 2, title: '2 xonali', w: 10, d: 7,
-  list: [r('Hammom', 0, 0, 2.8, 1.6, 'tile'), r('Dahliz', 2.8, 0, 7.2, 1.6, 'hall'), r('Yotoqxona', 0, 1.6, 4.4, 5.4),
-    r('Oshxona-mehmonxona', 4.4, 1.6, 5.6, 5.4)],
-  walls: [
-    w(0, 0, 10, 0, 'party'), w(10, 0, 10, 7, 'party', [['entry', 0.75, 1]]),
-    w(0, 0, 0, 7, 'ext', [['win', 5.6, 1.2]]),
-    w(0, 7, 10, 7, 'ext', [['win', 2.2, 1.8], ['french', 6.4, 2.4], ['win', 9, 1.2]]),
-    w(2.8, 0, 2.8, 1.6, 'int', [['door', 0.8, 0.8]]),
-    w(0, 1.6, 10, 1.6, 'int', [['door', 3.65, 0.9], ['door', 5.5, 1.4]]), w(4.4, 1.6, 4.4, 7, 'int')],
-  balcony: { x: 4.8, w: 3.2, side: 's' },
-  furniture: [['bed', 1.25, 3.7, 90], ['wardrobe', 4, 4.8, -90, 2.4], ['tv', 4.67, 4.4, 90], ['rug', 5.7, 4.4, 90], ['sofa', 6.9, 4.4, -90],
-    ['kitchen', 9.55, 3.4, -90, 3], ['table', 8.55, 5.9, 0], ['tub', 0.6, 0.8, 90], ['toilet', 1.4, 0.42, 0], ['sink', 2.15, 0.3, 0],
-    ['cabinet', 7.6, 0.28, 0, 1.6], ['plant', 0.6, 6.4, 0]],
-};
-
-const C = {
-  id: 'C', kind: 'flat', rooms: 1, title: '1 xonali', w: 8, d: 5.6,
-  list: [r('Hammom', 0, 0, 2.4, 2, 'tile'), r('Dahliz', 2.4, 0, 2.6, 2, 'hall'), r('Oshxona', 5, 0, 3, 2, 'tile'), r('Yashash xonasi', 0, 2, 8, 3.6)],
-  walls: [
-    w(0, 0, 8, 0, 'party', [['entry', 3.7, 1]]), w(0, 0, 0, 5.6, 'party'), w(8, 0, 8, 5.6, 'party'),
-    w(0, 5.6, 8, 5.6, 'ext', [['win', 1.6, 1.8], ['french', 5.6, 2.4]]),
-    w(2.4, 0, 2.4, 2, 'int', [['door', 1.3, 0.8]]), w(5, 0, 5, 2, 'int'),
-    w(0, 2, 8, 2, 'int', [['door', 3.7, 1], ['gap', 6.5, 1.9]])],
-  balcony: { x: 4, w: 3.2, side: 's' },
-  furniture: [['bed', 1.2, 3.9, 90], ['tv', 2.95, 4.2, 90], ['rug', 4, 4.2, 90], ['sofa', 5.1, 4.2, -90], ['table', 7, 3.4, 90],
-    ['kitchen', 6.5, 0.45, 0, 2.7], ['tub', 0.6, 1, 90], ['toilet', 1.4, 0.42, 0], ['sink', 2.02, 0.3, 0], ['cabinet', 4.75, 1, -90, 1.2]],
-};
-
-const SA = {
-  id: 'DA', kind: 'shop', title: "Do'kon", w: 12, d: 7,
-  list: [r('Savdo zali', 0, 0, 12, 5, 'tile'), r('Ombor', 0, 5, 8.6, 2, 'hall'), r('Xodimlar / WC', 8.6, 5, 3.4, 2, 'tile')],
-  walls: [
-    w(0, 0, 12, 0, 'ext', [['shop', 2.6, 3.6], ['shopdoor', 6, 2], ['shop', 9.4, 3.6]]), w(0, 0, 0, 7, 'ext', [['shop', 2.5, 3]]),
-    w(0, 7, 12, 7, 'party'), w(12, 0, 12, 7, 'party'),
-    w(0, 5, 12, 5, 'int', [['door', 7, 1], ['door', 10.2, 0.8]]), w(8.6, 5, 8.6, 7, 'int')],
-  furniture: [['counter', 10.8, 2.4, -90, 2], ['shelf', 2.4, 2.5, 90, 2.6], ['shelf', 4.4, 2.5, 90, 2.6], ['shelf', 7.8, 2.5, 90, 2.6],
-    ['rack', 2.6, 4.7, 180, 4], ['rack', 2.6, 6.65, 180, 4.4], ['toilet', 11.4, 6.55, 180], ['sink', 11.4, 5.3, 0]],
-};
-const SB = {
-  id: 'DB', kind: 'shop', title: "Do'kon", w: 10, d: 7,
-  list: [r('Ombor', 0, 0, 7, 2, 'hall'), r('Xodimlar / WC', 7, 0, 3, 2, 'tile'), r('Savdo zali', 0, 2, 10, 5, 'tile')],
-  walls: [
-    w(0, 0, 10, 0, 'party'), w(10, 0, 10, 7, 'party'), w(0, 0, 0, 7, 'ext', [['shop', 4.6, 3]]),
-    w(0, 7, 10, 7, 'ext', [['shop', 2.1, 3], ['shopdoor', 5, 2], ['shop', 7.9, 3]]),
-    w(0, 2, 10, 2, 'int', [['door', 5.6, 1], ['door', 7.9, 0.8]]), w(7, 0, 7, 2, 'int')],
-  furniture: [['counter', 8.8, 4.4, -90, 2], ['shelf', 1.8, 4.5, 90, 2.4], ['shelf', 3.7, 4.5, 90, 2.4], ['shelf', 6.4, 4.5, 90, 2.4],
-    ['rack', 2.6, 2.3, 0, 4], ['rack', 2.6, 0.35, 0, 4.4], ['toilet', 9.4, 0.42, 0], ['sink', 8.6, 0.3, 0]],
-};
-const SC = {
-  id: 'DC', kind: 'shop', title: "Do'kon", w: 8, d: 5.6,
-  list: [r('Ombor', 0, 0, 5.2, 1.8, 'hall'), r('WC', 5.2, 0, 2.8, 1.8, 'tile'), r('Savdo zali', 0, 1.8, 8, 3.8, 'tile')],
-  walls: [
-    w(0, 0, 8, 0, 'party'), w(0, 0, 0, 5.6, 'party'), w(8, 0, 8, 5.6, 'party'),
-    w(0, 5.6, 8, 5.6, 'ext', [['shop', 1.7, 2.4], ['shopdoor', 4, 1.8], ['shop', 6.3, 2.4]]),
-    w(0, 1.8, 8, 1.8, 'int', [['door', 4.2, 1], ['door', 6, 0.8]]), w(5.2, 0, 5.2, 1.8, 'int')],
-  furniture: [['counter', 7, 3.6, -90, 1.8], ['shelf', 1.7, 3.7, 90, 1.8], ['shelf', 5.2, 3.7, 90, 1.6], ['rack', 1.9, 2.1, 0, 3], ['rack', 2, 0.35, 0, 3.4],
-    ['toilet', 7.4, 0.42, 0], ['sink', 6.7, 0.3, 0]],
-};
-
-/** Planirovkani ko'zgudagidek aks ettiradi (chap va o'ng xonadonlar uchun). */
-export function mirror(p) {
-  const m = (x) => +(p.w - x).toFixed(4);
-  return {
-    ...p, mirrored: true,
-    list: p.list.map((q) => ({ ...q, x: m(q.x + q.w) })),
-    walls: p.walls.map((q) => {
-      const horiz = q.z1 === q.z2;
-      return horiz
-        ? { ...q, x1: m(q.x2), x2: m(q.x1), o: q.o.map((o) => ({ ...o, c: m(o.c) })) }
-        : { ...q, x1: m(q.x1), x2: m(q.x2) };
-    }),
-    balcony: p.balcony && { ...p.balcony, x: m(p.balcony.x + p.balcony.w) },
-    furniture: p.furniture.map(([t, x, z, a, l]) => [t, m(x), z, -a, l]),
-  };
-}
-
-const EPS = 0.01;
-/** Xonaning toza (devordan devorgacha) o'lchamlari va maydoni. */
-export function netRoom(plan, q) {
-  const half = (vertical, at, from, to) => {
-    const hit = plan.walls.find((v) => (vertical
-      ? v.x1 === v.x2 && Math.abs(v.x1 - at) < EPS && Math.min(v.z1, v.z2) < to - EPS && Math.max(v.z1, v.z2) > from + EPS
-      : v.z1 === v.z2 && Math.abs(v.z1 - at) < EPS && Math.min(v.x1, v.x2) < to - EPS && Math.max(v.x1, v.x2) > from + EPS));
-    return hit ? THICK[hit.k] / 2 : 0;
-  };
-  const x = q.x + half(true, q.x, q.z, q.z + q.d), x2 = q.x + q.w - half(true, q.x + q.w, q.z, q.z + q.d);
-  const z = q.z + half(false, q.z, q.x, q.x + q.w), z2 = q.z + q.d - half(false, q.z + q.d, q.x, q.x + q.w);
-  return { n: q.n, f: q.f, x, z, w: x2 - x, d: z2 - z, area: (x2 - x) * (z2 - z) };
-}
-export const netRooms = (plan) => plan.list.map((q) => netRoom(plan, q));
-export const planArea = (plan) => netRooms(plan).reduce((s, q) => s + Math.round(q.area * 10) / 10, 0);
-
-export const PLANS = { A, B, C, SA, SB, SC };
-
-// Bir qavatdagi joylashuv (blok 28 × 14 m, o'rtada zina va lift)
-export const BLOCK = { w: 28, d: 14, h: 3.2 };
-export const SLOTS = [
-  { flat: A, shop: SA, x: 0, z: 0 },
-  { flat: B, shop: SB, x: 0, z: 7 },
-  { flat: C, shop: SC, x: 10, z: 8.4 },
-  { flat: mirror(B), shop: mirror(SB), x: 18, z: 7 },
-  { flat: mirror(A), shop: mirror(SA), x: 16, z: 0 },
+const FLAT_OPENS = [
+  O('win', 0, 6.5, 0.25, 7.8), O('win', 1.01, 1.2, 2.3, 1.45), O('win', 4.3, 1.2, 5.01, 1.45), O('bdoor', 5.01, 1.2, 5.71, 1.45), O('win', 7.25, 0, 8.56, 0.25), O('stair', 11.35, 1.2, 13.45, 1.45),
+  O('win', 16.25, 0, 17.55, 0.25), O('bdoor', 19.1, 1.2, 19.8, 1.45), O('win', 19.8, 1.2, 20.5, 1.45), O('win', 22.5, 1.2, 23.8, 1.45),
+  O('win', 1.31, 14.95, 2.01, 15.2), O('bdoor', 2.01, 14.95, 2.7, 15.2), O('win', 4.05, 16.15, 5.35, 16.4), O('win', 7.4, 16.15, 8.71, 16.4), O('bdoor', 10.41, 14.95, 11.1, 15.2), O('win', 11.1, 14.95, 11.8, 15.2),
+  O('win', 13.6, 14.95, 14.4, 15.2), O('win', 16.11, 16.15, 17.4, 16.4), O('win', 19.45, 16.15, 20.75, 16.4), O('bdoor', 21.85, 14.95, 22.55, 15.2), O('win', 22.55, 14.95, 23.25, 15.2),
+  // 1-xonadon (64.3)
+  O('entry', 8.4, 6.55, 9.4, 6.8, { h: 0, s: 1 }), O('door', 6, 4.56, 6.12, 5.76, { two: 1, s: -1 }), O('door', 6, 5.88, 6.12, 6.78, { h: 1, s: -1 }), O('door', 6.53, 4.44, 7.43, 4.56, { h: 0, s: -1 }), O('door', 6.12, 6.78, 6.92, 6.9, { h: 0, s: 1 }),
+  // 2-xonadon (63.6)
+  O('entry', 16.72, 6.8, 16.97, 7.8, { h: 0, s: -1 }), O('door', 17.2, 6.55, 18.4, 6.68, { two: 1, s: -1 }), O('door', 18.67, 6.55, 19.57, 6.68, { h: 0, s: -1 }), O('door', 21.86, 5.44, 22.76, 5.56, { h: 1, s: 1 }), O('door', 22.83, 6.85, 22.95, 7.65, { h: 0, s: -1 }),
+  // 3-xonadon (63.4)
+  O('entry', 8.4, 8.48, 9.4, 8.73, { h: 1, s: -1 }), O('door', 1.85, 9.56, 1.98, 10.36, { h: 1, s: 1 }), O('door', 2.07, 11.64, 2.96, 11.77, { h: 0, s: -1 }), O('door', 3.35, 10.44, 4.25, 10.56, { h: 0, s: 1 }), O('door', 6.55, 10.44, 7.75, 10.56, { two: 1, s: 1 }),
+  // 4-xonadon (33.5)
+  O('entry', 11.03, 8.48, 12.03, 8.73, { h: 1, s: -1 }), O('door', 12.8, 8.98, 12.92, 9.78, { h: 1, s: 1 }), O('door', 12.8, 10.9, 12.92, 11.8, { h: 0, s: 1 }),
+  // 5-xonadon (63.4)
+  O('entry', 15.4, 8.48, 16.4, 8.73, { h: 1, s: -1 }), O('door', 17.06, 10.44, 18.25, 10.56, { two: 1, s: 1 }), O('door', 18.65, 10.44, 19.55, 10.56, { h: 1, s: 1 }), O('door', 22.83, 9.56, 22.95, 10.36, { h: 0, s: -1 }), O('door', 21.86, 11.64, 22.76, 11.77, { h: 0, s: -1 }),
 ];
+
+const FLATS = [
+  { id: 'A1', rooms: 2, total: 64.3, box: [0, 0, 9.8, 8.6],
+    list: [room('Mehmonxona', 24.7, [5.75, 4.305], 'wood', [0.25, 1.45, 5.75, 4.31]), room('Yotoqxona', 14, [3.43, 4.185], 'wood', [6.12, 1.6, 3.44, 2.84], [6.25, 0.25, 3.31, 1.35]), room('Dahliz', 7.2, [3.43, 1.995], 'hall', [6.12, 4.56, 3.44, 1.99], [6.12, 6.55, 1.71, 0.23]),
+      room('Oshxona', 12.6, [4.43, 2.6], 'tile', [0.25, 5.88, 4.43, 2.6], [4.68, 5.88, 1.32, 0.9]), room('Hammom', 4, [3.03, 1.58], 'tile', [4.8, 6.9, 3.03, 1.03], [6.12, 7.93, 1.71, 0.55])],
+    balcony: { n: 'Balkon', real: 3.6, area: 1.8, r: [3.05, 0.05, 2.95, 1.15] },
+    furniture: [['tv', 0.5, 3.7, 90], ['rug', 1.8, 3.7, 90], ['sofa', 3.15, 3.7, -90], ['cabinet', 3.4, 5.54, 180, 1.8], ['plant', 0.65, 1.95, 0], ['bed', 7.32, 2.35, 90], ['wardrobe', 9.23, 2.9, -90, 2.2],
+      ['kitchen', 1.85, 8.17, 180, 3], ['table', 2.6, 6.5, 90], ['cabinet', 9.35, 5.5, -90, 1.4], ['tub', 5.55, 7.32, 90], ['toilet', 6.55, 8.2, 180], ['sink', 7.35, 8.2, 180]] },
+  { id: 'A2', rooms: 2, total: 63.6, box: [15, 0, 9.8, 8.6],
+    list: [room('Mehmonxona', 20.6, [3.3, 6.3], 'wood', [15.25, 0.25, 3.3, 6.3]), room('Yotoqxona', 14.9, [2.93, 5.1], 'wood', [18.67, 1.45, 2.93, 5.1]), room('Oshxona', 10.9, [2.83, 3.985], 'tile', [21.72, 1.45, 2.83, 3.99]),
+      room('Dahliz', 11.5, [5.86, 1.805], 'hall', [16.97, 6.68, 5.86, 1.8], [21.72, 5.56, 1.11, 1.12]), room('Hammom', 3.9, [1.6, 2.45], 'tile', [22.95, 6.03, 1.6, 2.45])],
+    balcony: { n: 'Balkon', real: 3.6, area: 1.8, r: [18.8, 0.05, 2.95, 1.15] },
+    furniture: [['tv', 15.48, 3.2, 90], ['rug', 16.75, 3.2, 90], ['sofa', 18.02, 3.2, -90], ['plant', 15.65, 0.65, 0], ['cabinet', 16.1, 6.35, 180, 1.4], ['bed', 19.77, 3.3, 90], ['wardrobe', 21.27, 5.1, -90, 2],
+      ['kitchen', 24.22, 3.5, -90, 3], ['table', 22.35, 2.9, 0], ['cabinet', 20.2, 8.28, 180, 1.8], ['tub', 24.15, 6.8, 0, 1.35], ['toilet', 24.2, 7.55, -90], ['sink', 24.2, 8.17, -90]] },
+  { id: 'A3', rooms: 2, total: 63.4, box: [0, 8.4, 9.8, 8],
+    list: [room('Dahliz', 14.2, [7.58, 1.705], 'hall', [1.98, 8.73, 7.58, 1.71], [1.98, 10.44, 1.1, 1.2]), room('Hammom', 3.9, [1.6, 2.45], 'tile', [0.25, 8.73, 1.6, 2.45]), room('Oshxona', 9, [2.83, 3.18], 'tile', [0.25, 11.77, 2.83, 3.18]),
+      room('Yotoqxona', 17, [3.08, 5.6], 'wood', [3.2, 10.56, 3.08, 4.39], [3.2, 14.95, 2.95, 1.2]), room('Mehmonxona', 17.5, [3.15, 5.6], 'wood', [6.4, 10.56, 3.16, 5.59])],
+    balcony: { n: 'Balkon', real: 3.6, area: 1.8, r: [0.05, 15.2, 2.9, 1.15] },
+    furniture: [['tub', 0.68, 9.45, 0, 0.86], ['toilet', 0.55, 10.2, 90], ['sink', 0.5, 10.85, 90], ['cabinet', 5.2, 8.92, 0, 2], ['kitchen', 0.57, 13.15, 90, 2.6], ['table', 2.4, 13.7, 0], ['bed', 4.3, 13.6, 90], ['wardrobe', 5.95, 12, -90, 2],
+      ['tv', 9.3, 13.4, -90], ['rug', 8.1, 13.4, 90], ['sofa', 6.92, 13.4, 90], ['plant', 9.15, 15.7, 0]] },
+  { id: 'A4', rooms: 1, total: 33.5, box: [9.8, 8.4, 5.2, 8],
+    list: [room('Dahliz', 4, [3, 1.33], 'hall', [9.8, 8.73, 3, 1.33]), room('Yashash xonasi', 14.4, [3, 4.89], 'wood', [9.8, 10.06, 3, 4.89]), room('Hammom', 3.6, [2.08, 1.71], 'tile', [12.92, 8.73, 2.08, 1.59], [12.92, 10.32, 0.72, 0.46]), room('Oshxona', 8.4, [2.08, 4.05], 'tile', [12.92, 10.9, 2.08, 4.05])],
+    balcony: { n: 'Lojiya', real: 6.2, area: 3.1, r: [9.8, 15.2, 5.2, 1.15], loggia: true },
+    furniture: [['sofa', 10.32, 12.2, 90], ['rug', 11.35, 12.2, 90], ['tv', 12.56, 12.9, -90], ['wardrobe', 11.05, 10.42, 0, 1.6], ['plant', 10.15, 14.5, 0], ['kitchen', 14.67, 12.55, -90, 2.6], ['table', 13.6, 13.9, 0], ['tub', 14.3, 9.15, 0], ['toilet', 13.95, 10.0, 180], ['sink', 13.25, 10.52, 180]] },
+  { id: 'A5', rooms: 2, total: 63.4, box: [15, 8.4, 9.8, 8],
+    list: [room('Dahliz', 14.2, [7.58, 1.705], 'hall', [15.25, 8.73, 7.58, 1.71], [21.72, 10.44, 1.11, 1.2]), room('Hammom', 3.9, [1.6, 2.45], 'tile', [22.95, 8.73, 1.6, 2.45]), room('Oshxona', 9, [2.83, 3.18], 'tile', [21.72, 11.77, 2.83, 3.18]),
+      room('Mehmonxona', 17.5, [3.155, 5.6], 'wood', [15.25, 10.56, 3.16, 5.59]), room('Yotoqxona', 17, [3.075, 5.6], 'wood', [18.53, 10.56, 3.07, 4.39], [18.65, 14.95, 2.95, 1.2])],
+    balcony: { n: 'Balkon', real: 3.6, area: 1.8, r: [21.85, 15.2, 2.9, 1.15] },
+    furniture: [['tub', 24.12, 9.45, 0, 0.86], ['toilet', 24.25, 10.2, -90], ['sink', 24.3, 10.85, -90], ['cabinet', 19.6, 8.92, 0, 2], ['kitchen', 24.22, 13.15, -90, 2.6], ['table', 22.4, 13.7, 0], ['bed', 20.5, 13.6, -90], ['wardrobe', 18.85, 12, 90, 2],
+      ['tv', 15.5, 13.4, 90], ['rug', 16.7, 13.4, 90], ['sofa', 17.88, 13.4, -90], ['plant', 15.65, 15.7, 0]] },
+];
+
+// ---------- 1-qavat: do'konlar (chizmada z = 0 fasad chizig'i, qavatlar bilan moslash uchun +1.2) ----------
+const up = (q) => R(q[0], q[1] + 1.2, q[2], q[3] + 1.2);
+const SHOP_WALLS = [
+  [0, 0.4, 0.25, 7.2], [0, 7.6, 0.25, 13.6], [0.4, 0, 1.3, 0.25], [0.4, 13.75, 1.3, 14], [2.6, 0, 4.35, 0.25], [5.48, 6.73, 6.4, 6.85], [5.48, 6.85, 5.6, 7.2], [5.48, 7.2, 6, 7.32], [5.65, 0, 6, 0.25], [6, 7.6, 6.33, 13.6],
+  [6.28, 5.48, 6.48, 5.6], [6.28, 5.6, 6.4, 6.73], [6.28, 6.85, 6.4, 7.2], [6.4, 0, 7.25, 0.25], [6.4, 7.27, 8.6, 7.53], [7.28, 5.48, 9.55, 5.6], [7.9, 5.6, 8.02, 7.27], [8.55, 0, 9.4, 0.25], [9.55, 0.4, 9.8, 7.2], [9.8, 0, 10.05, 0.25],
+  [9.8, 7.27, 15, 7.53], [9.8, 13.75, 10.9, 14], [11.25, 0, 15, 0.25], [11.25, 1.85, 13.55, 2.1], [11.25, 2.1, 11.5, 4.6], [11.25, 4.6, 11.9, 4.85], [11.38, 0.25, 11.5, 0.75], [11.38, 1.65, 11.5, 1.85], [12.9, 4.6, 13.55, 4.85], [13.3, 0.25, 13.55, 1.85],
+  [13.3, 2.1, 13.55, 4.6], [13.9, 13.75, 15, 14], [15, 0.4, 15.25, 7.2], [15, 7.6, 15.25, 13.6], [15.4, 0, 16.25, 0.25], [17.55, 0, 18.4, 0.25], [18.8, 0, 19.15, 0.25], [18.8, 13.75, 20.1, 14], [20.45, 0, 22.2, 0.25], [21.43, 0.25, 21.55, 2.81],
+  [21.43, 2.81, 21.67, 2.93], [22.57, 2.81, 24.55, 2.93], [22.83, 2.93, 22.95, 3.02], [22.83, 3.81, 22.95, 4.23], [22.83, 4.23, 24.55, 4.35], [22.83, 4.35, 22.95, 4.71], [22.83, 4.71, 23.75, 4.83], [22.83, 4.83, 22.95, 5.24], [22.83, 6.05, 22.95, 6.12],
+  [22.83, 6.12, 24.55, 6.24], [23.5, 0, 24.4, 0.25], [23.5, 13.75, 24.4, 14], [24.35, 4.71, 24.55, 4.83], [24.55, 0.4, 24.8, 7.2], [24.55, 7.6, 24.8, 13.6],
+].map(up);
+const S = (t, a, b, c, d, o) => O(t, a, b + 1.2, c, d + 1.2, o);
+const SHOP_OPENS = [
+  ...[[1.3, 2.6], [4.35, 5.65], [7.25, 8.55], [16.25, 17.55], [19.15, 20.45], [22.2, 23.5]].map(([a, b]) => S('hwin', a, 0, b, 0.25)),
+  S('shop', 1.3, 13.75, 4.6, 14), S('shopdoor', 4.6, 13.75, 6, 14), S('shop', 6.4, 13.75, 7.2, 14), S('shopdoor', 7.2, 13.75, 8.6, 14), S('shop', 8.6, 13.75, 9.4, 14), S('shop', 10.9, 13.75, 11.7, 14), S('shopdoor', 11.7, 13.75, 13.1, 14), S('shop', 13.1, 13.75, 13.9, 14),
+  S('shop', 15.4, 13.75, 16.2, 14), S('shopdoor', 16.2, 13.75, 17.6, 14), S('shop', 17.6, 13.75, 18.4, 14), S('shop', 20.1, 13.75, 23.5, 14),
+  S('shopdoor', 10.05, 0, 11.25, 0.25), S('door', 11.38, 0.75, 11.5, 1.65, { h: 1, s: -1 }), S('gap', 11.9, 4.6, 12.9, 4.85),
+  S('door', 6.48, 5.48, 7.28, 5.6, { h: 1, s: -1 }), S('door', 8.6, 7.27, 9.4, 7.53, { h: 0, s: 1 }), S('door', 21.67, 2.81, 22.57, 2.93, { h: 0, s: -1 }), S('door', 22.83, 3.02, 22.95, 3.81, { h: 0, s: -1 }), S('door', 22.83, 5.24, 22.95, 6.05, { h: 0, s: -1 }),
+];
+const sroom = (n, area, dims, f, ...p) => room(n, area, dims, f, ...p.map(([x, z, w, d]) => [x, z + 1.2, w, d]));
+const SHOPS = [
+  { id: 'D1', total: 102.2, box: [0, 1.2, 9.8, 14], pick: [0, 1.2, 6.15, 14],
+    list: [sroom('Savdo zali', null, [5.75, 13.5], 'tile', [0.25, 0.25, 5.75, 6.48], [0.25, 6.73, 5.23, 0.59], [0.25, 7.32, 5.75, 6.43], [6, 0.25, 3.55, 5.23]), sroom('Hammom', null, [1.5, 1.67], 'tile', [6.4, 5.6, 1.5, 1.67])],
+    furniture: [['counter', 4.6, 13, 180, 1.8], ['shelf', 1.9, 10.9, 90, 2.6], ['shelf', 3.8, 10.9, 90, 2.6], ['shelf', 1.9, 6.6, 90, 2.6], ['shelf', 3.8, 6.6, 90, 2.6], ['rack', 0.52, 4, 90, 3.4], ['shelf', 7.7, 3.3, 0, 2.6], ['shelf', 7.7, 5.0, 0, 2.6], ['toilet', 7.55, 8.05, 180], ['sink', 6.75, 8.15, 180]] },
+  { id: 'D2', total: 53.4, box: [6, 6.6, 9.2, 8.6], pick: [6.15, 8.6, 8.9, 6.6],
+    list: [sroom('Savdo zali', 53.4, [8.67, 6.22], 'tile', [6.33, 7.53, 8.67, 6.22]), sroom('Hammom', null, [1.53, 1.67], 'tile', [8.02, 5.6, 1.53, 1.67])],
+    furniture: [['counter', 14.3, 11.6, -90, 2], ['shelf', 8, 11.7, 90, 2.6], ['shelf', 9.9, 11.7, 90, 2.6], ['shelf', 11.8, 11.7, 90, 2.6], ['rack', 12.2, 9.03, 0, 4], ['toilet', 8.35, 7.4, 90], ['sink', 9.25, 7.1, 0]] },
+  { id: 'D3', total: 124.9, box: [15, 1.2, 9.8, 14],
+    list: [sroom('Savdo zali', null, [9.3, 13.5], 'tile', [15.25, 0.25, 6.18, 13.5], [21.43, 2.93, 1.4, 3.31], [21.43, 6.24, 3.12, 7.51]), sroom('Ombor', null, [3, 2.56], 'hall', [21.55, 0.25, 3, 2.56]), sroom('Hammom', null, [1.6, 1.3], 'tile', [22.95, 2.93, 1.6, 1.3]), sroom('Hammom', null, [1.6, 1.29], 'tile', [22.95, 4.83, 1.6, 1.29])],
+    furniture: [['counter', 21.6, 13.2, 180, 2.4], ['shelf', 17.2, 10.6, 90, 2.6], ['shelf', 19.2, 10.6, 90, 2.6], ['shelf', 21.2, 10.6, 90, 2.6], ['shelf', 23.1, 10.6, 90, 2.6], ['shelf', 17.2, 6.4, 90, 2.6], ['shelf', 19.2, 6.4, 90, 2.6], ['rack', 18.2, 1.78, 0, 4.4], ['rack', 24.25, 2.7, -90, 2], ['toilet', 24.2, 4.8, -90], ['sink', 23.3, 5.2, 180], ['toilet', 24.2, 6.7, -90], ['sink', 23.35, 6.25, 0]] },
+];
+
+// Zina va lift (umumiy joy)
 export const CORE = {
-  walls: [w(12, 0, 16, 0, 'ext', [['win', 14, 1.6]]), w(14.1, 0, 14.1, 5, 'int'), w(12, 5, 14.1, 5, 'int', [['door', 13.1, 1]]),
-    w(14.1, 2.6, 16, 2.6, 'int'), w(14.1, 5, 16, 5, 'int', [['gap', 15.05, 1.1]])],
+  floor: [[9.8, 1.45, 5.2, 7.03], [8.08, 6.8, 1.72, 1.68], [15, 6.8, 1.72, 1.68]],
+  lift: [11.1, 2.95, 2.55, 3.1],
+  steps: [...Array.from({ length: 9 }, (_, i) => [9.8, 5.7 - i * 0.3, 1.25, 0.3, i]), ...Array.from({ length: 6 }, (_, i) => [11.41 + i * 0.3, 1.6, 0.3, 1.25, 9 + i]), ...Array.from({ length: 9 }, (_, i) => [13.75, 3 + i * 0.3, 1.25, 0.3, 15 + i])],
+  shopSteps: Array.from({ length: 11 }, (_, i) => [13.7, 6 - i * 0.3, 1.25, 0.3, i]),
 };
+
+// Uy: ikki blok, orasida 20 sm deformatsiya choki. h1 — do'kon qavati, h — turar joy qavati balandligi (maketdan).
+export const HOUSE = { w: 49.8, z0: 1.2, d: 14, cz: 8.2, h1: 4, h: 3, body: [0, 1.2, 24.8, 14], top: 16.4 };
+export const floorY = (f) => (f <= 1 ? 0.15 : HOUSE.h1 + (f - 2) * HOUSE.h);
+export const floorH = (f) => (f <= 1 ? HOUSE.h1 - 0.15 : HOUSE.h);
+
+const near = ([x, z, w, d], [a, b, c, e], g = 0.06) => x < a + c + g && x + w > a - g && z < b + e + g && z + d > b - g;
+const r3 = (n) => +n.toFixed(3);
+const clip = ([x, z, w, d], [a, b, c, e]) => { const x1 = Math.max(x, a), z1 = Math.max(z, b), x2 = Math.min(x + w, a + c), z2 = Math.min(z + d, b + e); return [r3(x1), r3(z1), r3(x2 - x1), r3(z2 - z1)]; };
+
+/** Qavatdan bitta xonadonni ajratadi: faqat uning xonalariga tegib turgan devor, ustun va teshiklar. */
+function cut(u, kind, walls, opens) {
+  const parts = u.list.flatMap((q) => q.parts), touch = (r) => parts.some((p) => near(r, p)), [bx, bz, bw, bd] = u.box;
+  const sh = ([x, z, w, d]) => [r3(x - bx), r3(z - bz), w, d], ok = (r) => r[2] > 0.01 && r[3] > 0.01;
+  const inBox = (rs) => rs.filter(touch).map((r) => clip(r, u.box)).filter(ok).map(sh);
+  return {
+    id: u.id, kind, rooms: u.rooms ?? 0, total: u.total, title: kind === 'shop' ? "Do'kon" : `${u.rooms} xonali`, w: bw, d: bd, x: bx, z: bz,
+    list: u.list.map((q) => ({ ...q, parts: q.parts.map(sh) })), walls: inBox(walls), cols: inBox(COL), opens: opens.filter((o) => touch(o.r)).map((o) => ({ ...o, r: sh(o.r) })),
+    balcony: u.balcony && { ...u.balcony, r: sh(u.balcony.r) }, pick: sh(u.pick ?? u.box), furniture: u.furniture.map(([t, x, z, a, l]) => [t, r3(x - bx), r3(z - bz), a, l]),
+  };
+}
+
+const flipR = ([x, z, w, d], W) => [r3(W - x - w), z, w, d];
+const flipO = (o, W) => { const horiz = o.r[2] > o.r[3]; return { ...o, r: flipR(o.r, W), ...(horiz ? { h: o.h === undefined ? undefined : 1 - o.h } : { s: o.s === undefined ? undefined : -o.s }) }; };
+/** Ko'zgu aksi (B blok). */
+export function mirror(p) {
+  const f = (r) => flipR(r, p.w);
+  return { ...p, id: p.id.replace('A', 'B'), mirrored: !p.mirrored, x: r3(HOUSE.w - p.x - p.w), list: p.list.map((q) => ({ ...q, parts: q.parts.map(f) })), walls: p.walls.map(f), cols: p.cols.map(f), opens: p.opens.map((o) => flipO(o, p.w)),
+    balcony: p.balcony && { ...p.balcony, r: f(p.balcony.r) }, pick: f(p.pick), furniture: p.furniture.map(([t, x, z, a, l]) => [t, r3(p.w - x), z, -a, l]) };
+}
+
+const flats = FLATS.map((u) => cut(u, 'flat', FLAT_WALLS, FLAT_OPENS)), shops = SHOPS.map((u) => cut(u, 'shop', SHOP_WALLS, SHOP_OPENS));
+export const SECTIONS = [{ id: 'A', flats, shops }, { id: 'B', flats: flats.map(mirror), shops: shops.map(mirror) }];
+export const FLOOR = { flat: { walls: [...FLAT_WALLS, ...COL], opens: FLAT_OPENS, balconies: FLATS.map((u) => u.balcony) }, shop: { walls: [...SHOP_WALLS, ...COL], opens: SHOP_OPENS, balconies: [] } };
+export const mirrorFloor = (q) => ({ walls: q.walls.map((r) => flipR(r, HOUSE.w)), opens: q.opens.map((o) => flipO(o, HOUSE.w)), balconies: q.balconies.map((b) => ({ ...b, r: flipR(b.r, HOUSE.w) })) });
+
+export const partsArea = (q) => q.parts.reduce((s, [, , w, d]) => s + w * d, 0);
+/** Xona maydoni: chizmadagi rasmiy raqam; do'konlarda chizmada yo'q, shuning uchun o'lchamdan. */
+export const roomArea = (q) => q.area ?? Math.round(partsArea(q) * 10) / 10;

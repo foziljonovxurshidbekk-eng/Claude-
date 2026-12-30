@@ -2,7 +2,7 @@ import '@fontsource/tenor-sans';
 import '@fontsource-variable/wix-madefor-display';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { BLOCK } from './plans.js';
+import { HOUSE, floorY } from './plans.js';
 import { loadUnits, STATUS } from './data.js';
 import { buildBlocks } from './building.js';
 import { interior, coreInterior, CORE_LAMPS, dimMat } from './interior.js';
@@ -14,14 +14,14 @@ import { mountUI, uz } from './ui.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = T.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
-const scene = new T.Scene(), camera = new T.PerspectiveCamera(38, 1, 0.5, 1600);
+renderer.toneMapping = T.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = T.PCFShadowMap;
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(38, 1, 0.5, 3000);
 const controls = new OrbitControls(camera, canvas);
 Object.assign(controls, { enableDamping: true, dampingFactor: 0.06, enablePan: false, zoomSpeed: 0.8, rotateSpeed: 0.6 });
 
 const units = await loadUnits();
 const { blocks, pickers } = buildBlocks(scene, units);
-const site = buildSite(scene), life = buildLife(scene, site), env = buildEnv(scene, renderer);
+const site = await buildSite(scene), life = buildLife(scene, site), env = buildEnv(scene, renderer);
 
 // --- holat
 const state = { view: 'site', block: null, floor: null, unit: null, furniture: true, names: true, dims: false, rotate: true, filter: { rooms: null, free: false }, statuses: false };
@@ -51,7 +51,7 @@ function flyTo(target, radius, phi, theta, dur = 2.4) {
 }
 const rad = T.MathUtils.degToRad;
 const shift = () => camera.setViewOffset(innerWidth, innerHeight, dockNow / 2, STRIP / 2, innerWidth, innerHeight);
-function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; shift(); }
+function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, res)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; shift(); }
 // Xonadon atrofida yozuvlar uchun, pastda esa qator uchun joy qoldiriladi
 const STRIP = 56; // sahna shu balandlikning yarmicha tepaga suriladi
 const DOCK = 392; let dockNow = 0; // ma'lumot ustuni ochilsa sahna chapga suriladi
@@ -70,15 +70,15 @@ function addLabel(l, parent) {
 
 // --- qirqim: bino joyida turadi, kesuvchi tekislik tepadan tanlangan qavatgacha silliq tushadi
 renderer.localClippingEnabled = true;
-const FULL = 20, CUT_TIME = 1.7;
+const FULL = 26, TOP = 24.5, CUT_TIME = 1.7;
 for (const b of blocks.values()) {
   b.cut = { y: FULL, from: FULL, to: FULL, t: 1, plane: new T.Plane(new T.Vector3(0, -1, 0), FULL), mats: new Map(), on: false };
   b.floors.forEach((f) => f.traverse((m) => { if (m.isMesh) m.userData.mat = m.material; }));
 }
 function setCut(blockId, floor) {
   for (const b of blocks.values()) {
-    const c = b.cut, to = b.id === blockId && floor ? b.root.position.y + (floor - 1) * BLOCK.h + 0.03 : FULL;
-    if (to !== c.to) Object.assign(c, { from: Math.min(c.y, 19), to, t: 0 });
+    const c = b.cut, to = b.id === blockId && floor ? floorY(floor) + 0.03 : FULL;
+    if (to !== c.to) Object.assign(c, { from: Math.min(c.y, TOP), to, t: 0 });
   }
 }
 function clipOn(b, on) {
@@ -92,13 +92,13 @@ function clipOn(b, on) {
 function updateCut(dt) {
   for (const b of blocks.values()) {
     const c = b.cut;
-    if (c.t < 1) { c.t = Math.min(1, c.t + dt / CUT_TIME); const e = c.t * c.t * (3 - 2 * c.t); c.y = c.from + (Math.min(c.to, 19) - c.from) * e; if (c.t === 1) c.y = c.to; }
+    if (c.t < 1) { c.t = Math.min(1, c.t + dt / CUT_TIME); const e = c.t * c.t * (3 - 2 * c.t); c.y = c.from + (Math.min(c.to, TOP) - c.from) * e; if (c.t === 1) c.y = c.to; }
     c.plane.constant = c.y; clipOn(b, c.y < FULL);
     if (c.on) for (const [src, k] of c.mats) { k.color.copy(src.color); if (k.emissive) k.emissiveIntensity = src.emissiveIntensity; }
     b.floors.forEach((m) => { m.visible = b.root.position.y + m.position.y < c.y - 0.05; });
   }
   // ichki ko'rinish tekislik shu qavatga yetganda ochiladi (yuqoridan ham, pastdan ham)
-  if (holder) { const y = blocks.get(state.block).cut.y - holder.position.y; holder.visible = y < 2.75 && y > 0.1; }
+  if (holder) { const y = blocks.get(state.block).cut.y - holder.position.y; holder.visible = y < 2.75 && y > -0.005; }
 }
 let holder = null;
 let pending = null;
@@ -106,12 +106,12 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
   const same = state.view === 'unit' && view === 'unit' && state.block === block && state.floor === floor;
   Object.assign(state, { view, block, floor, unit }); idle = 0; hover.visible = false;
   clearOpen(); holder = null; setCut(block, view === 'floor' || view === 'unit' ? floor : null);
-  const b = blocks.get(block), y = floor ? (floor - 1) * BLOCK.h : 0;
+  const b = blocks.get(block), y = floor ? floorY(floor) : 0;
   if (view === 'floor' || view === 'unit') {
     const show = units.filter((u) => u.block === block && u.floor === floor && (view === 'floor' || u === unit));
     holder = new T.Group(); holder.position.y = y + 0.02; b.inner.add(holder);
-    for (const u of show) { const it = interior(u); holder.add(it.group); it.furniture.visible = state.furniture; it.lines.visible = false; it.unit = u; if (view === 'unit') it.labels.forEach((l) => addLabel(l, it.group)); else addLabel({ type: 'unit', text: u.kind === 'shop' ? `Do'kon ${u.no}` : `${u.no}-xonadon`, sub: `${u.rooms ? `${u.rooms} xona, ` : ''}${u.area.toFixed(1)} m²`, color: STATUS[u.status].color, pos: new T.Vector3(u.plan.w / 2, 0.05, u.plan.d / 2) }, it.group); open.push(it); }
-    if (view === 'floor') holder.add(coreInterior());
+    for (const u of show) { const it = interior(u); holder.add(it.group); it.furniture.visible = state.furniture; it.lines.visible = false; it.unit = u; if (view === 'unit') it.labels.forEach((l) => addLabel(l, it.group)); else addLabel({ type: 'unit', text: u.kind === 'shop' ? `Do'kon ${u.no}` : `${u.no}-xonadon`, sub: `${u.rooms ? `${u.rooms} xona, ` : ''}${u.area.toFixed(1)} m²`, color: STATUS[u.status].color, pos: new T.Vector3(u.plan.pick[0] + u.plan.pick[2] / 2, 0.05, u.plan.pick[1] + u.plan.pick[3] / 2) }, it.group); open.push(it); }
+    if (view === 'floor') holder.add(coreInterior(floor));
     open.push({ group: holder, furniture: null, lines: null });
     holder.updateMatrixWorld(true);
     const world = (l, o) => { const a = o.localToWorld(new T.Vector3(l.r[0], 0, l.r[1])), c = o.localToWorld(new T.Vector3(l.r[2], 0, l.r[3])); return { p: o.localToWorld(new T.Vector3(l.x, 2.25, l.z)), r: [Math.min(a.x, c.x), Math.min(a.z, c.z), Math.max(a.x, c.x), Math.max(a.z, c.z)] }; };
@@ -119,14 +119,14 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
   }
   ui.render(); refreshMarks();
   applyToggles();
-  const base = b ? (b.flip ? Math.PI : 0) : 0, d = same ? 1.6 : 2.6;
-  if (view === 'site') { flyTo(new T.Vector3(0, 4, 0), Math.max(132, 116 * Math.min(1.7, 1.5 / Math.max(0.6, camera.aspect))), rad(62), null, 3); env.focus(new T.Vector3(), 95); }
-  else if (view === 'block') { flyTo(new T.Vector3(b.x, 8, b.z), 62, rad(66), base + (b.shops ? 0.55 : Math.PI + 0.55)); env.focus(new T.Vector3(b.x, 0, b.z), 48); }
-  else if (view === 'floor') { flyTo(new T.Vector3(b.x, y, b.z), fit(BLOCK.w, BLOCK.d), rad(34), base + 0.25, d); env.focus(new T.Vector3(b.x, y, b.z), 26); }
+  const base = b?.flip ? Math.PI : 0, d = same ? 1.6 : 2.6;
+  if (view === 'site') { flyTo(new T.Vector3(62, 0, 10), 232 * Math.min(1.6, Math.max(1, 1.5 / camera.aspect)), rad(66), 0.95, 3); env.focus(new T.Vector3(0, 0, 10), 225); }
+  else if (view === 'block') { flyTo(new T.Vector3(b.x, 9, b.z), 78, rad(70), 0.55); env.focus(new T.Vector3(b.x, 0, b.z + 8), 62); }
+  else if (view === 'floor') { flyTo(new T.Vector3(b.x, y, b.z), fit(HOUSE.w - 6, HOUSE.top), rad(34), base + 0.25, d); env.focus(new T.Vector3(b.x, y, b.z), 34); }
   else { const c = unit.picker.getWorldPosition(new T.Vector3()); c.y = y + 0.8; flyTo(c, fit(unit.plan.w + (unit.plan.w < 9 ? 2.5 : 0.6), unit.plan.d + 0.6), rad(25), base + 0.2, d); env.focus(c, 14); }
   limits();
 }
-function limits() { const u = state.view === 'unit' || state.view === 'floor'; pending = u ? { minD: 7, maxD: 70, maxP: rad(58) } : { minD: 30, maxD: 260, maxP: rad(84) }; controls.minDistance = 1; controls.maxDistance = 900; controls.maxPolarAngle = Math.PI; }
+function limits() { const u = state.view === 'unit' || state.view === 'floor'; pending = u ? { minD: 7, maxD: 120, maxP: rad(58) } : { minD: 30, maxD: 420, maxP: rad(84) }; controls.minDistance = 1; controls.maxDistance = 900; controls.maxPolarAngle = Math.PI; }
 function applyToggles() {
   for (const o of open) { if (o.furniture) o.furniture.visible = state.furniture; if (o.lines) o.lines.visible = state.view === 'unit' && state.dims; }
   document.getElementById('labels').className = state.view === 'unit' ? (state.dims ? 'dims' : '') : '';
@@ -136,7 +136,7 @@ function applyToggles() {
 function refit() {
   if (fly || (state.view !== 'unit' && state.view !== 'floor')) return;
   sph.setFromVector3(v3.copy(camera.position).sub(controls.target)); const p = state.unit?.plan;
-  flyTo(controls.target.clone(), p ? fit(p.w + (p.w < 9 ? 2.5 : 0.6), p.d + 0.6) : fit(BLOCK.w, BLOCK.d), sph.phi, sph.theta, 0.9);
+  flyTo(controls.target.clone(), p ? fit(p.w + (p.w < 9 ? 2.5 : 0.6), p.d + 0.6) : fit(HOUSE.w - 6, HOUSE.top), sph.phi, sph.theta, 0.9);
 }
 const app = {
   refit,
@@ -194,6 +194,7 @@ function drawLabels(dt) {
   }
 }
 const timer = new T.Timer(); timer.connect(document);
+let tick = 0, slow = 0, res = 2;
 function step(dt) {
   idle += dt;
   if (fly) {
@@ -207,11 +208,13 @@ function step(dt) {
   }
   updateCut(dt);
   const dk = dockW(); if (Math.abs(dk - dockNow) > 0.3) { dockNow += (dk - dockNow) * Math.min(1, dt * 5); shift(); }
-  life.outdoor = env.outdoor; life.setNight(env.night); site.lights.forEach((l) => { l.intensity = 60 * env.night; });
+  life.outdoor = env.outdoor; life.setNight(env.night); site.update(dt, camera, env.night, env.horizon);
   life.update(dt); env.update(dt, camera, state.view === 'site' || state.view === 'block');
-  camera.updateMatrixWorld(); drawLabels(dt); renderer.render(scene, camera);
+  camera.updateMatrixWorld(); drawLabels(dt); if (tick++ % 3 === 0 || fly) renderer.shadowMap.needsUpdate = true; // harakatsiz paytda soya har 3-kadrda yangilanadi
+  renderer.render(scene, camera);
 }
-resize(); camera.position.set(-90, 120, 170); controls.target.set(0, 4, 0); go('site');
+resize(); camera.position.set(330, 150, 260); controls.target.set(70, 0, 12); go('site');
 let manual = false;
-renderer.setAnimationLoop((t) => { timer.update(t); if (!manual) step(Math.min(0.05, timer.getDelta())); });
-if (import.meta.env.DEV) window.__app = { app, renderer, camera, step(sec) { manual = true; const n = Math.ceil(sec / 0.05), r = renderer.render; renderer.render = () => {}; for (let i = 0; i < n - 1; i++) step(0.05); renderer.render = r; step(0.05); idle = 0; } };
+renderer.setAnimationLoop((t) => { timer.update(t); if (manual) return; const dt = timer.getDelta(); step(Math.min(0.05, dt));
+  slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 1); if (slow > 90 && res > 1 && devicePixelRatio > 1) { res = res > 1.5 ? 1.5 : 1; slow = 0; resize(); } }); // sekin videokartada aniqlik o'zi pasayadi
+if (import.meta.env.DEV) window.__app = { app, renderer, camera, step(sec) { manual = true; const n = Math.ceil(sec / 0.05), r = renderer.render; renderer.render = () => {}; for (let i = 0; i < n - 1; i++) step(0.05); renderer.render = r; tick = 0; step(0.05); idle = 0; } };

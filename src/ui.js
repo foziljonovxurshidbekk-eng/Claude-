@@ -1,7 +1,7 @@
 import { BLOCKS, PROJECT, STATUS } from './data.js';
 import { TIMES, WEATHER } from './env.js';
 import { drawingSVG } from './drawing.js';
-import { netRooms } from './plans.js';
+import { roomArea } from './plans.js';
 import i_back from 'lucide-static/icons/arrow-left.svg?raw';
 import i_prev from 'lucide-static/icons/chevron-left.svg?raw';
 import i_next from 'lucide-static/icons/chevron-right.svg?raw';
@@ -36,7 +36,7 @@ const btn = (act, label, on, extra = '') => `<button type="button" data-a="${act
 
 export function mountUI(app) {
   const { state: s, units, env } = app;
-  let seen = null, shown = 1; // shaxmatkada ko'rsatilgan blok
+  let last = null, seen = null, shown = 1, sec = 'A'; // shaxmatkada ko'rsatilgan blok
 
   const back = () => {
     if (s.view === 'unit') app.openFloor(s.block, s.floor);
@@ -57,11 +57,12 @@ export function mountUI(app) {
 
   function render() {
     if (s.block !== seen) { seen = s.block; if (seen) shown = seen; }
+    if (s.unit !== last) { last = s.unit; if (last) sec = last.sec; }
     const u = s.unit, f = s.filter; if (dock === 'info' && !u) dock = null;
     document.body.classList.toggle('dark', env.time === 'night'); document.body.classList.toggle('docked', !!dock);
 
     const path = [btn('home', esc(PROJECT.name), null)];
-    if (s.block) path.push(btn(`block:${s.block}`, `${s.block}-blok`, null));
+    if (s.block) path.push(btn(`block:${s.block}`, `${s.block}-uy`, null));
     if (s.floor) path.push(btn(`floor:${s.block}:${s.floor}`, `${s.floor}-qavat`, null));
     $('top').innerHTML = uz(`${s.view === 'site' ? '' : only('back', I.back, 'Orqaga')}<nav aria-label="Joylashuv">${path.join('')}</nav>
       <div>${only('dock:list', I.list, 'Xonadonlar', dock === 'list')}${only('sky', env.weather === 'clear' ? I[env.time] : I[env.weather], 'Kun vaqti va ob-havo', sky)}${document.fullscreenEnabled ? only('full', document.fullscreenElement ? I.unfull : I.full, "To'liq ekran") : ''}</div>`);
@@ -75,9 +76,9 @@ export function mountUI(app) {
       tools = round('t:furniture', I.furniture, 'Mebel', s.furniture) + round('t:names', I.names, 'Nomlar', s.names) + round('t:dims', I.dims, "O'lcham", s.dims) + round('t:rotate', I.rotate, 'Aylanish', s.rotate) + round('drawing', I.drawing, 'Chizma') + round('dock:info', I.info, 'Batafsil', dock === 'info');
     } else {
       const mine = units.filter((q) => (!s.block || q.block === s.block) && (!s.floor || q.floor === s.floor)), free = mine.filter((q) => q.status === 'free').length;
-      head = `<h1>${s.floor ? `${s.floor}-qavat` : s.block ? `${s.block}-blok` : esc(PROJECT.name)}</h1><p>${s.floor ? 'Xonadonni tanlang' : s.block ? 'Qavat yoki xonadonni tanlang' : 'Blok yoki xonadonni tanlang'}</p>`;
+      head = `<h1>${s.floor ? `${s.floor}-qavat` : s.block ? `${s.block}-uy` : esc(PROJECT.name)}</h1><p>${s.floor ? (s.floor === 1 ? "Do'konni tanlang" : 'Xonadonni tanlang') : s.block ? 'Qavat yoki xonadonni tanlang' : 'Uy yoki xonadonni tanlang'}</p>`;
       facts = `<div><b>${free} ta bo'sh</b><p>jami ${mine.length} ta${PROJECT.demo ? ", namuna ma'lumot" : ''}</p></div>`;
-      tools = BLOCKS.map((b) => btn(`block:${b.id}`, `<i>${b.id}</i><span>blok</span>`, s.block === b.id, 'class="round num"')).join('');
+      tools = BLOCKS.map((b) => btn(`block:${b.id}`, `<i>${b.id}</i><span>uy</span>`, s.block === b.id, 'class="round num"')).join('');
     }
     $('foot').innerHTML = uz(`<div class="head">${head}</div><div class="facts">${facts}</div><div class="tools">${tools}</div>`);
 
@@ -87,31 +88,31 @@ export function mountUI(app) {
     const D = $('dock'); D.hidden = !dock;
     if (dock === 'info') {
       const list = units.filter((q) => q.block === u.block && q.floor === u.floor), i = list.indexOf(u), at = (d) => list[(i + d + list.length) % list.length].id;
-      D.innerHTML = uz(`<header><div><h2>${esc(uName(u))}</h2><p>${u.block}-blok, ${u.floor}-qavat${u.rooms ? `, ${u.rooms} xonali` : ''}</p></div>${only('dock:info', I.x, 'Yopish')}</header>
+      D.innerHTML = uz(`<header><div><h2>${esc(uName(u))}</h2><p>${u.block}-uy, ${u.sec} blok, ${u.floor}-qavat${u.rooms ? `, ${u.rooms} xonali` : ''}</p></div>${only('dock:info', I.x, 'Yopish')}</header>
         <div class="area"><b>${u.area.toFixed(1)}</b> m²</div>
         <p class="price">${money(u.price)} so'm</p><p>1 m² ${money(Math.round(u.price / u.area / 1000) * 1000)} so'm${PROJECT.demo ? ', shartli narx' : ''}</p><p>${status(u)}</p>
-        <table>${netRooms(u.plan).map((q) => `<tr><td>${esc(q.n)}<small>${q.w.toFixed(2)} × ${q.d.toFixed(2)} m</small></td><td>${q.area.toFixed(1)} m²</td></tr>`).join('')}${u.plan.balcony && u.floor > 1 ? `<tr><td>Balkon<small>${u.plan.balcony.w.toFixed(2)} × 1.35 m, umumiy maydonga kirmagan</small></td><td>${(u.plan.balcony.w * 1.35).toFixed(1)} m²</td></tr>` : ''}</table>
+        <table>${u.plan.list.map((q) => `<tr><td>${esc(q.n)}<small>${q.dims.map((v) => v.toFixed(2)).join(' × ')} m</small></td><td>${roomArea(q).toFixed(1)} m²</td></tr>`).join('')}${u.plan.balcony ? `<tr><td>${u.plan.balcony.n}<small>umumiy maydonga ${u.plan.balcony.area.toFixed(1)} m² kirgan</small></td><td>${u.plan.balcony.real.toFixed(1)} m²</td></tr>` : ''}</table>
         <div class="end">${only(`unit:${at(-1)}`, I.prev, 'Oldingi xonadon')}${btn('drawing', `${I.drawing}Chizmani ochish`, null, 'class="go"')}${only(`unit:${at(1)}`, I.next, 'Keyingi xonadon')}</div>`);
     } else if (dock === 'list') {
-      const mine = units.filter((q) => q.block === shown), rows = [];
-      for (let fl = PROJECT.floors; fl >= 1; fl--) rows.push(`<div class="row"><span>${fl}</span>${mine.filter((q) => q.floor === fl).map((q) => `<button type="button" class="cell ${q.status}${app.matches(q) ? '' : ' off'}" data-a="unit:${q.id}" aria-pressed="${u === q}" aria-label="${esc(uName(q))}, ${q.kind === 'shop' ? '' : `${q.rooms} xona, `}${q.area} m², ${esc(STATUS[q.status].label)}"><b>${q.kind === 'shop' ? 'D' : q.rooms}</b>${Math.round(q.area)} m²</button>`).join('')}</div>`);
+      const mine = units.filter((q) => q.block === shown && q.sec === sec), rows = [];
+      for (let fl = PROJECT.floors; fl >= 1; fl--) rows.push(`<div class="row"><span>${fl}</span>${mine.filter((q) => q.floor === fl).map((q) => `<button type="button" class="cell ${q.status}${app.matches(q) ? '' : ' off'}" data-a="unit:${q.id}" aria-pressed="${u === q}" aria-label="${esc(uName(q))}, ${q.kind === 'shop' ? '' : `${q.rooms} xona, `}${q.area} m², ${esc(STATUS[q.status].label)}"><b>${q.kind === 'shop' ? 'D' : q.rooms}</b>${q.area.toFixed(1)}</button>`).join('')}</div>`);
       D.innerHTML = uz(`<header><div><h2>Xonadonlar</h2><p>${units.filter(app.matches).length} tasi mos keladi</p></div>${only('dock:list', I.x, 'Yopish')}</header>
-        <div class="tabs" role="group" aria-label="Blok">${BLOCKS.map((b) => btn(`show:${b.id}`, b.id, shown === b.id, `aria-label="${b.id}-blok"`)).join('')}</div>
+        <div class="tabs" role="group" aria-label="Uy">${BLOCKS.map((b) => btn(`show:${b.id}`, b.id, shown === b.id, `aria-label="${b.id}-uy"`)).join('')}</div><div class="chips" role="group" aria-label="Blok">${['A', 'B'].map((k) => btn(`sec:${k}`, `${k} blok`, sec === k)).join('')}</div>
         <div class="chess">${rows.join('')}</div><p class="key"><em class="free">Bo'sh</em><em class="hold">Bron</em><em class="sold">Sotilgan</em></p>
-        <div class="chips" role="group" aria-label="Filtr">${[[1, '1 xona'], [2, '2 xona'], [3, '3 xona'], [0, "Do'kon"]].map(([k, l]) => btn(`rooms:${k}`, l, f.rooms === k)).join('')}${btn('free', "Faqat bo'sh", f.free)}${btn('t:statuses', "Binoda ko'rsatish", s.statuses)}</div>`);
+        <div class="chips" role="group" aria-label="Filtr">${[[1, '1 xona'], [2, '2 xona'], [0, "Do'kon"]].map(([k, l]) => btn(`rooms:${k}`, l, f.rooms === k)).join('')}${btn('free', "Faqat bo'sh", f.free)}${btn('t:statuses', "Binoda ko'rsatish", s.statuses)}</div>`);
     }
   }
 
   // Tinch rejim: 4 soniya tegilmasa hamma tugma va yozuv yo'qoladi, faqat bino qoladi
-  let last = performance.now(), quiet = false, wasQuiet = false;
-  const wake = (e) => { if (e.type === 'pointerdown') wasQuiet = quiet; last = performance.now(); if (quiet) { quiet = false; document.body.classList.remove('quiet'); } };
+  let lastTouch = performance.now(), quiet = false, wasQuiet = false;
+  const wake = (e) => { if (e.type === 'pointerdown') wasQuiet = quiet; lastTouch = performance.now(); if (quiet) { quiet = false; document.body.classList.remove('quiet'); } };
   for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(ev, wake, { passive: true, capture: true });
-  setInterval(() => { if (!quiet && !dock && !sky && !$('drawing').open && !document.querySelector('#foot :focus-visible, #top :focus-visible, #floors :focus-visible') && performance.now() - last > 4000) { quiet = true; document.body.classList.add('quiet'); } }, 300);
+  setInterval(() => { if (!quiet && !dock && !sky && !$('drawing').open && !document.querySelector('#foot :focus-visible, #top :focus-visible, #floors :focus-visible') && performance.now() - lastTouch > 4000) { quiet = true; document.body.classList.add('quiet'); } }, 300);
   document.addEventListener('fullscreenchange', render);
 
   const dlg = $('drawing');
   function showDrawing() {
-    const u = s.unit; dlg.innerHTML = uz(`<header><div><h1>${esc(uName(u))}</h1><p>${u.block}-blok, ${u.floor}-qavat, ${u.area.toFixed(1)} m². O'lchamlar metrda, devordan devorgacha.</p></div><div>${window.self === window.top ? btn('print', 'Chop etish') : ''}${btn('close', 'Yopish')}</div></header>${drawingSVG(u.plan, u.floor)}`);
+    const u = s.unit; dlg.innerHTML = uz(`<header><div><h1>${esc(uName(u))}</h1><p>${u.block}-uy, ${u.sec} blok, ${u.floor}-qavat, ${u.area.toFixed(1)} m². O'lchamlar metrda, devordan devorgacha.</p></div><div>${window.self === window.top ? btn('print', 'Chop etish') : ''}${btn('close', 'Yopish')}</div></header>${drawingSVG(u.plan, u.floor)}`);
     dlg.showModal();
   }
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
@@ -119,7 +120,7 @@ export function mountUI(app) {
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-a]'); if (!el) return; const [a, x, y] = el.dataset.a.split(':');
     ({
-      home: app.home, back, dock: () => setDock(dock === x ? null : x), sky: () => { sky = !sky; render(); }, show: () => { shown = +x; render(); },
+      home: app.home, back, dock: () => setDock(dock === x ? null : x), sky: () => { sky = !sky; render(); }, show: () => { shown = +x; render(); }, sec: () => { sec = x; render(); },
       full: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch(() => {}), block: () => app.openBlock(+x), floor: () => app.openFloor(+x, +y), unit: () => { app.openUnit(units.find((u) => u.id === x)); },
       rooms: () => app.setFilter({ rooms: s.filter.rooms === +x ? null : +x }), free: () => app.setFilter({ free: !s.filter.free }), t: () => app.toggle(x),
       time: () => app.setEnv(x), wx: () => app.setEnv(null, x), drawing: showDrawing, close: () => dlg.close(), print: () => print(),

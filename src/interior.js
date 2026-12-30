@@ -1,58 +1,64 @@
 import * as T from 'three';
-import { Batch, M, addWall, addBalcony } from './kit.js';
-import { CORE, SLOTS, netRooms } from './plans.js';
+import { Batch, M, addOpening, addBalcony } from './kit.js';
+import { CORE, FLOOR, SECTIONS, HOUSE, mirrorFloor, roomArea } from './plans.js';
 import { furnish } from './furniture.js';
 
 export const CUT = 2.4; // devorlar shu balandlikda qirqiladi
-
 export const dimMat = new T.LineBasicMaterial({ color: '#1d2226', depthTest: false, transparent: true });
 
+const wallBox = (b, [x, z, w, d]) => { b.box(M.wall, w, CUT, d, x + w / 2, CUT / 2, z + d / 2); b.box(M.cap, w, 0.03, d, x + w / 2, CUT + 0.015, z + d / 2); };
+const biggest = (q) => q.parts.reduce((a, c) => (c[2] * c[3] > a[2] * a[3] ? c : a));
+
+/** Xonaning (L shaklida bo'lsa ham) bo'yi va eni: qayerdan qayergacha o'lchanadi. */
+export function roomDims(q) {
+  const [x, z, w, d] = biggest(q), span = (at, i) => { let [a, c] = [q.parts.find((p) => p[0] === x && p[1] === z)[i], 0]; c = a + (i ? d : w); for (let n = 0; n < 4; n++) for (const p of q.parts) if (at > p[1 - i] && at < p[1 - i] + p[3 - i] && p[i] <= c + 0.03 && p[i] + p[2 + i] >= a - 0.03) { a = Math.min(a, p[i]); c = Math.max(c, p[i] + p[2 + i]); } return [a, c]; };
+  const zl = z + Math.min(0.3, d / 4), xl = x + w * 0.66, [x1, x2] = span(zl, 0), [z1, z2] = span(xl, 1), off = (v, o) => (o && Math.abs(v - o) < 0.16 ? o : v);
+  return { zl, xl, x1, x2, z1, z2, w: off(x2 - x1, q.dims?.[0]), d: off(z2 - z1, q.dims?.[1]), c: [x + w / 2, z + d / 2] };
+}
+/** Tashqi o'lcham: devor chetidan chetigacha. */
+export const outerBox = (plan) => { const a = [...plan.walls, ...plan.cols]; return [Math.min(...a.map((r) => r[0])), Math.min(...a.map((r) => r[1])), Math.max(...a.map((r) => r[0] + r[2])), Math.max(...a.map((r) => r[1] + r[3]))]; };
+
 export function interior(unit) {
-  const { plan } = unit, slot = SLOTS[unit.slot], g = new T.Group(), b = new Batch();
-  b.box(M.band, plan.w + 0.3, 0.2, plan.d + 0.3, plan.w / 2, -0.11, plan.d / 2);
-  for (const q of plan.list) b.box(M[q.f], q.w, 0.02, q.d, q.x + q.w / 2, 0.005, q.z + q.d / 2);
-  for (const v of plan.walls) addWall(b, v, 0, 0, CUT, { mat: M.wall, cap: M.cap, inside: true });
-  if (unit.floor > 1) addBalcony(b, plan, 0, 0);
+  const { plan } = unit, g = new T.Group(), b = new Batch();
+  for (const q of plan.list) for (const [x, z, w, d] of q.parts) { b.box(M[q.f], w, 0.02, d, x + w / 2, 0.005, z + d / 2); b.box(M.band, w + 0.3, 0.2, d + 0.3, x + w / 2, -0.11, z + d / 2); }
+  plan.walls.forEach((r) => wallBox(b, r)); plan.cols.forEach(([x, z, w, d]) => wallBox(b, [x - 0.002, z - 0.002, w + 0.004, d + 0.004]));
+  for (const o of plan.opens) { addOpening(b, o, CUT, { wall: M.wall, cap: M.cap, inside: true }); b.box(o.t === 'entry' ? M.hall : M.wood, o.r[2], 0.02, o.r[3], o.r[0] + o.r[2] / 2, 0.004, o.r[1] + o.r[3] / 2); }
+  if (plan.balcony) addBalcony(b, plan.balcony);
   g.add(b.build());
-  const furniture = furnish(plan); g.add(furniture);
-  g.position.set(slot.x, 0, slot.z);
+  const furniture = furnish(plan); g.add(furniture); g.position.set(plan.x, 0, plan.z);
 
   // Har xonaga chiroq; uzun xonaga bir nechta
   const lamps = [];
-  for (const q of netRooms(plan)) {
-    const nx = Math.max(1, Math.round(q.w / 3.6)), nz = Math.max(1, Math.round(q.d / 3.6));
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) lamps.push({ x: q.x + (q.w * (i + 0.5)) / nx, z: q.z + (q.d * (j + 0.5)) / nz, r: [q.x, q.z, q.x + q.w, q.z + q.d] });
-  }
+  for (const q of plan.list) for (const [x, z, w, d] of q.parts) { if (w * d < 0.5) continue; const nx = Math.max(1, Math.round(w / 4.4)), nz = Math.max(1, Math.round(d / 4.4)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) lamps.push({ x: x + (w * (i + 0.5)) / nx, z: z + (d * (j + 0.5)) / nz, r: [x, z, x + w, z + d] }); }
 
   // O'lcham chiziqlari va yozuvlari
   const pts = [], labels = [], y = CUT + 0.1;
-  const seg = (x1, z1, x2, z2) => {
-    pts.push(x1, y, z1, x2, y, z2); const h = z1 === z2, t = 0.12;
-    for (const [x, z] of [[x1, z1], [x2, z2]]) pts.push(x - (h ? 0 : t), y, z - (h ? t : 0), x + (h ? 0 : t), y, z + (h ? t : 0));
-  };
+  const seg = (x1, z1, x2, z2) => { pts.push(x1, y, z1, x2, y, z2); const h = z1 === z2, t = 0.12; for (const [x, z] of [[x1, z1], [x2, z2]]) pts.push(x - (h ? 0 : t), y, z - (h ? t : 0), x + (h ? 0 : t), y, z + (h ? t : 0)); };
   const dim = (v, x, z) => labels.push({ type: 'dim', text: v.toFixed(2), pos: new T.Vector3(x, y, z) });
-  for (const q of netRooms(plan)) {
-    labels.push({ type: 'room', text: q.n, sub: `${q.area.toFixed(1)} m²`, pos: new T.Vector3(q.x + q.w / 2, 0.9, q.z + q.d / 2) });
-    const zl = q.z + 0.22, xl = q.x + 0.25;
-    seg(q.x, zl, q.x + q.w, zl); dim(q.w, q.x + q.w * 0.62, zl);
-    seg(xl, q.z, xl, q.z + q.d); dim(q.d, xl, q.z + q.d * 0.66);
+  for (const q of plan.list) {
+    const m = roomDims(q); labels.push({ type: 'room', text: q.n, sub: `${roomArea(q).toFixed(1)} m²`, pos: new T.Vector3(m.c[0], 0.9, m.c[1]) });
+    seg(m.x1, m.zl, m.x2, m.zl); dim(m.w, m.x1 + (m.x2 - m.x1) * 0.3, m.zl); seg(m.xl, m.z1, m.xl, m.z2); dim(m.d, m.xl, m.z1 + (m.z2 - m.z1) * 0.68);
   }
-  const n = plan.balcony?.side === 'n';
-  const zo = n ? plan.d + 0.95 : -0.95;
-  seg(-0.15, zo, plan.w + 0.15, zo); dim(plan.w + 0.3, plan.w / 2, zo);
-  seg(-0.95, -0.15, -0.95, plan.d + 0.15); dim(plan.d + 0.3, -0.95, plan.d / 2);
-  const lines = new T.LineSegments(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pts, 3)), dimMat);
-  lines.renderOrder = 10; g.add(lines);
+  if (plan.balcony) { const [x, z, w, d] = plan.balcony.r; labels.push({ type: 'room', text: plan.balcony.n, sub: `${plan.balcony.real.toFixed(1)} m²`, pos: new T.Vector3(x + w / 2, 0.5, z + d / 2) }); }
+  const [x1, z1, x2, z2] = outerBox(plan), n = plan.balcony ? plan.balcony.r[1] < 4 : false, zo = n ? z2 + 0.8 : z1 - 0.8;
+  seg(x1, zo, x2, zo); dim(x2 - x1, (x1 + x2) / 2, zo); seg(x1 - 0.8, z1, x1 - 0.8, z2); dim(z2 - z1, x1 - 0.8, (z1 + z2) / 2);
+  const lines = new T.LineSegments(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pts, 3)), dimMat); lines.renderOrder = 10; g.add(lines);
   return { group: g, furniture, lines, labels, lamps };
 }
 
-export const CORE_LAMPS = [{ x: 13, z: 2.5, r: [12, 0, 16, 7] }, { x: 14, z: 6, r: [12, 0, 16, 7] }, { x: 12, z: 7.7, r: [10, 7, 18, 8.4] }, { x: 16, z: 7.7, r: [10, 7, 18, 8.4] }];
+const flip = ([x, z, w, d], k) => (k ? [HOUSE.w - x - w, z, w, d] : [x, z, w, d]);
+export const CORE_LAMPS = [0, 1].flatMap((k) => CORE.floor.map((r) => { const [x, z, w, d] = flip(r, k); return { x: x + w / 2, z: z + d * 0.75, r: [x, z, x + w, z + d] }; }));
 
-export function coreInterior() {
-  const b = new Batch();
-  b.box(M.core, 4, 0.02, 7, 14, 0.005, 3.5).box(M.core, 8, 0.02, 1.4, 14, 0.006, 7.7);
-  CORE.walls.forEach((v) => addWall(b, v, 0, 0, CUT, { mat: M.wall, cap: M.cap, inside: true }));
-  b.box(M.steel, 1.5, 2.2, 1.7, 15.05, 1.1, 3.7);
-  for (let i = 0; i < 9; i++) b.box(M.roof, 0.9, 0.17 * (i + 1), 0.3, 12.65, 0.085 * (i + 1), 3.9 - i * 0.3).box(M.roof, 0.9, 0.1, 0.3, 13.6, 1.55 + i * 0.09, 1.5 + i * 0.3);
+/** Umumiy joy: zina, lift va hech bir xonadonga tegmagan devorlar. */
+export function coreInterior(floor) {
+  const b = new Batch(), shop = floor === 1, src = FLOOR[shop ? 'shop' : 'flat'];
+  for (const k of [0, 1]) {
+    const q = k ? mirrorFloor(src) : src, own = (shop ? SECTIONS[k].shops : SECTIONS[k].flats).flatMap((p) => p.walls.map((r) => [r[0] + p.x, r[1] + p.z, r[2], r[3]].map((v) => v.toFixed(2)).join()));
+    q.walls.filter((r) => !own.includes(r.map((v) => v.toFixed(2)).join()) && !(r[2] === 0.4 && r[3] === 0.4)).filter((r) => r[0] + r[2] > (k ? 34.5 : 9.7) && r[0] < (k ? 40.1 : 15.3)).forEach((r) => wallBox(b, r));
+    src.opens.forEach((o, i) => { if (o.t === 'stair' || (shop && o.r[0] >= 10 && o.r[0] < 15 && o.r[1] < 8 && o.r[0] > 9.9)) addOpening(b, q.opens[i], CUT, { wall: M.wall, cap: M.cap, inside: true }); });
+    for (const r of CORE.floor.slice(0, shop ? 1 : 3)) { const [x, z, w, d] = flip(r, k); b.box(M.core, w, 0.02, d, x + w / 2, 0.003, z + d / 2); }
+    const [lx, lz, lw, ld] = flip(CORE.lift, k); if (!shop) for (const r of [[lx, lz, 0.25, ld], [lx + lw - 0.25, lz, 0.25, ld], [lx, lz, lw, 0.25]]) wallBox(b, r); b.box(M.steel, lw - 0.6, 2.2, ld - 0.7, lx + lw / 2, 1.1, lz + ld / 2);
+    for (const [x, z, w, d, i] of shop ? CORE.shopSteps : CORE.steps) { const r = flip([x, z, w, d], k), h = 0.08 + i * 0.09; b.box(M.roof, r[2], h, r[3], r[0] + r[2] / 2, h / 2, r[1] + r[3] / 2); }
+  }
   return b.build();
 }

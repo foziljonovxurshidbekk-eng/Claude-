@@ -1,22 +1,9 @@
-# Loyiha 3D taqdimoti
+# Quvasoy: savdo ofisi uchun 3D taqdimot
 
-Savdo ofisi uchun interaktiv sayt: 6 blok, 5 qavat, xonadonlar va do'konlar.
+6 ta uy, har birida 1-qavat do'konlar (6 ta), 2–6-qavatlar xonadonlar (50 ta). Ishga tushirish: `npm i && npm run dev`, tekshirish: `node --test`, yig'ish: `npm run build`.
 
-```
-npm install
-npm run dev      # http://localhost:5173
-npm test         # planirovka ma'lumotlarini tekshiradi
-npm run build    # dist/
-```
-
-Narxlar, holatlar, planirovkalar, bloklar joylashuvi va bino ko'rinishi hozircha **namuna**.
-
-| Nima almashadi | Qayerda |
-|---|---|
-| Planirovkalar (xona, devor, eshik, deraza, mebel; metrda) | `src/plans.js` |
-| Bloklar joylashuvi, narx va holatlar (keyin UYSOT) | `src/data.js` |
-| Bino tashqi ko'rinishi (keyin Blender maketi) | `src/building.js` |
-| Hovli, yo'llar, maydoncha | `src/site.js` |
-| Vaqt va ob-havo | `src/env.js` |
-
-3D planirovka, o'lchamlar, xonalar jadvali va 2D chizma bitta manbadan (`src/plans.js`) quriladi.
+- `src/plans.js`: AutoCAD chizmalaridan devor, eshik, deraza, xona o'lchamlari (A blok; B blok ko'zgu aksi). 3D, 2D chizma va maydonlar shu bitta manbadan.
+- `src/data.js`: uylar joyi, narx va holatlar. **Narx, holat va raqamlar hozircha namuna**, `loadUnits()` keyin UYSOT'dan oladi.
+- `src/building.js`: fasad. `src/interior.js`, `src/furniture.js`: qirqilgan xonadon va mebel.
+- `src/site.js` + `src/maket/*.json`: hudud. Blender maketidan `tools/export_maket.py` bilan chiqariladi (`pip install bpy numpy`): `python tools/export_maket.py maket.blend src/maket site Daraxt0 …`
+- `src/env.js`: kun vaqti va ob-havo. `src/life.js`: odamlar va mashinalar.
