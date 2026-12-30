@@ -2,7 +2,7 @@
 import bpy,sys,re
 bpy.ops.wm.open_mainfile(filepath=sys.argv[1],use_scripts=False)
 i=sys.argv[3]; c=bpy.data.collections['Mashina'+i]
-HIDE=re.compile(r'mat_salon|leather|gauges|inside|seat|carpet|button|lcd|belt|steer|mat_brakes|chassis',re.I)
+HIDE=re.compile(r'(?!)')
 print('MATS',sorted({(m.name if m else '-') for o in c.objects if o.type=='MESH' for m in o.data.materials}))
 sc=bpy.data.scenes.new('x'); bpy.context.window.scene=sc
 for o in list(c.objects):

@@ -2,7 +2,7 @@
 // xonadon va uy raqamlari ham shartli. Keyin loadUnits() hammasini server orqali UYSOT'dan oladi, qolgan kod o'zgarmaydi.
 import { SECTIONS } from './plans.js';
 
-export const PROJECT = { name: 'Quvasoy', demo: true, floors: 5 }; // 1-qavat noturar (do'konlar), 2–5 xonadonlar
+export const PROJECT = { name: 'Quvasoy', demo: true, floors: 6 }; // maketdagidek: 1-qavat noturar (do'konlar), ustida 5 ta turar joy qavati
 
 // Uylar maketdagidek bir qatorda, oralig'i 70 m. Hovli tomoni +z, ko'cha tomoni -z.
 export const BLOCKS = [0, 1, 2, 3, 4, 5].map((i) => ({ id: i + 1, x: 175 - i * 70, z: 0, flip: true }));
@@ -21,7 +21,7 @@ export async function loadUnits() {
     const v = rnd(), area = plan.total, perM = f === 1 ? 14_000_000 : 8_800_000 - f * 100_000;
     units.push({
       id: `${b.id}-${sec.id}-${f}-${i}`, block: b.id, sec: sec.id, floor: f, plan, kind: plan.kind, rooms: plan.rooms, area,
-      no: f === 1 ? `D${k * 3 + i + 1}` : String(k * 20 + (f - 2) * 5 + i + 1),
+      no: f === 1 ? `D${k * 3 + i + 1}` : String(k * 25 + (f - 2) * 5 + i + 1),
       status: v < 0.55 ? 'free' : v < 0.68 ? 'hold' : 'sold', price: Math.round((area * perM) / 1e6) * 1e6,
     });
   }));

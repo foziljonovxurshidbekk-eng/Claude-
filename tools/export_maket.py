@@ -1,5 +1,5 @@
 """Blender maketidan sayt uchun yengil hudud chiqaradi: python export_maket.py <maket.blend> <chiqish papkasi> [site yoki narsa nomlari]
-Bino olinmaydi (u chizmadagi aniq o'lchamlardan src/building.js da quriladi). Koordinata: three.js (x, z, -y)."""
+Bino tools/export_bino.py bilan o'zgarishsiz olinadi. Koordinata: three.js (x, z, -y)."""
 import bpy, sys, json, base64, random, bmesh, collections, re
 import numpy as np
 from mathutils import Matrix
@@ -107,10 +107,12 @@ for name in [n for n in ALL if not ONLY or n in ONLY]:
     for k, (v, t) in g.items():
         if name.startswith(('Daraxt', 'Terak', 'Buta')):
             leaf = k != 'tana'
-            if leaf:
-                keep = {'T': 260, 'B': 230}.get(name[0], 3400); v, t, isl = thin(v, t, keep, .72); print(name, k, 'barg', isl)
+            if leaf: # uch xil zichlik: yaqin, o'rta, uzoq
+                for q, keep in enumerate({'T': (6000, 3000, 1300), 'B': (1500, 260, 90)}.get(name[0], (30000, 8000, 2000))):
+                    a, b, isl = thin(v, t, keep, 1.0 if q == 0 else .92); out[f'{k}|{q}'] = (a, b); print(name, k, q, 'barg', isl, len(b))
+                continue
             elif name[0] == 'B': continue
-            else: v, t = decimate(*trunk(v, t, 12 if name[0] == 'D' else 1), 320 if name[0] == 'D' else 24)
+            else: v, t = decimate(*trunk(v, t, 40 if name[0] == 'D' else 4), 1500 if name[0] == 'D' else 120)
         elif name.startswith('Mashina'):
             v, t = decimate(v, t, max(24, int(len(t) / tot * 11000)))
         if len(t): out[k] = (v, t)

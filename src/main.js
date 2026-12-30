@@ -4,22 +4,26 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { HOUSE, floorY } from './plans.js';
 import { loadUnits, STATUS } from './data.js';
-import { buildBlocks } from './building.js';
+import { buildBlocks, setShellNight } from './building.js';
 import { interior, coreInterior, CORE_LAMPS, dimMat } from './interior.js';
 import { buildSite } from './site.js';
 import { buildLife } from './life.js';
 import { buildEnv } from './env.js';
+import { loadFurniture } from './furniture.js';
 import { dispose, setRoomLamps } from './kit.js';
 import { mountUI, uz } from './ui.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = T.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = T.PCFShadowMap;
+// Rang uslubi maketdagi (Blender) bilan bir xil: AgX, o'rtacha yuqori kontrast
+T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
+  vec3 g = pow(max(AgXToneMapping(color), 0.), vec3(1. / 2.2)); g = mix(vec3(dot(g, vec3(.2126, .7152, .0722))), g, 1.16); g = clamp((g - .46) * 1.2 + .47, 0., 1.); return pow(g, vec3(2.2)); }`);
+renderer.toneMapping = T.CustomToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = T.PCFShadowMap;
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(38, 1, 0.5, 3000);
 const controls = new OrbitControls(camera, canvas);
 Object.assign(controls, { enableDamping: true, dampingFactor: 0.06, enablePan: false, zoomSpeed: 0.8, rotateSpeed: 0.6 });
 
-const units = await loadUnits();
+const [units] = await Promise.all([loadUnits(), loadFurniture()]);
 const { blocks, pickers } = buildBlocks(scene, units);
 const site = await buildSite(scene), life = await buildLife(scene, site), env = buildEnv(scene, renderer);
 
@@ -70,10 +74,10 @@ function addLabel(l, parent) {
 
 // --- qirqim: bino joyida turadi, kesuvchi tekislik tepadan tanlangan qavatgacha silliq tushadi
 renderer.localClippingEnabled = true;
-const FULL = 23, TOP = 21.4, CUT_TIME = 1.7;
+const FULL = 24, TOP = 23.4, CUT_TIME = 1.7;
 for (const b of blocks.values()) {
   b.cut = { y: FULL, from: FULL, to: FULL, t: 1, plane: new T.Plane(new T.Vector3(0, -1, 0), FULL), mats: new Map(), on: false };
-  b.floors.forEach((f) => f.traverse((m) => { if (m.isMesh) m.userData.mat = m.material; }));
+  b.body.traverse((m) => { if (m.isMesh) m.userData.mat = m.material; });
 }
 function setCut(blockId, floor) {
   for (const b of blocks.values()) {
@@ -83,11 +87,11 @@ function setCut(blockId, floor) {
 }
 function clipOn(b, on) {
   const c = b.cut; if (c.on === on) return; c.on = on;
-  b.floors.forEach((f) => f.traverse((m) => {
+  b.body.traverse((m) => {
     if (!m.isMesh) return; const src = m.userData.mat;
-    if (on && !c.mats.has(src)) { const k = src.clone(); Object.assign(k, { clippingPlanes: [c.plane], clipShadows: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); c.mats.set(src, k); }
+    if (on && !c.mats.has(src)) { const k = src.clone(); Object.assign(k, { onBeforeCompile: src.onBeforeCompile, customProgramCacheKey: src.customProgramCacheKey, clippingPlanes: [c.plane], clipShadows: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); c.mats.set(src, k); }
     m.material = on ? c.mats.get(src) : src;
-  }));
+  });
 }
 function updateCut(dt) {
   for (const b of blocks.values()) {
@@ -95,7 +99,7 @@ function updateCut(dt) {
     if (c.t < 1) { c.t = Math.min(1, c.t + dt / CUT_TIME); const e = c.t * c.t * (3 - 2 * c.t); c.y = c.from + (Math.min(c.to, TOP) - c.from) * e; if (c.t === 1) c.y = c.to; }
     c.plane.constant = c.y; clipOn(b, c.y < FULL);
     if (c.on) for (const [src, k] of c.mats) { k.color.copy(src.color); if (k.emissive) k.emissiveIntensity = src.emissiveIntensity; }
-    b.floors.forEach((m) => { m.visible = b.root.position.y + m.position.y < c.y - 0.05; });
+    b.cap.visible = c.on; b.cap.position.y = c.y;
   }
   // ichki ko'rinish tekislik shu qavatga yetganda ochiladi (yuqoridan ham, pastdan ham)
   if (holder) { const y = blocks.get(state.block).cut.y - holder.position.y; holder.visible = y < 2.75 && y > -0.005; }
@@ -124,10 +128,10 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
   if (view === 'site') { flyTo(new T.Vector3(62, 0, 10), 232 * Math.min(1.6, Math.max(1, 1.5 / camera.aspect)), rad(66), 0.95, 3); env.focus(new T.Vector3(0, 0, 10), 225); }
   else if (view === 'block') { flyTo(new T.Vector3(b.x, 9, b.z), 78, rad(70), 0.55); env.focus(new T.Vector3(b.x, 0, b.z + 8), 62); }
   else if (view === 'floor') { flyTo(new T.Vector3(b.x, y, b.z), fit(HOUSE.w - 6, HOUSE.top), rad(34), base + 0.25, d); env.focus(new T.Vector3(b.x, y, b.z), 34); }
-  else { const c = unit.picker.getWorldPosition(new T.Vector3()); c.y = y + 0.8; flyTo(c, fit(unit.plan.w + (unit.plan.w < 9 ? 2.5 : 0.6), unit.plan.d + 0.6), rad(25), base + 0.2, d); env.focus(c, 14); }
+  else { const c = unit.picker.getWorldPosition(new T.Vector3()); c.y = y + 0.8; flyTo(c, fit(unit.plan.w + (unit.plan.w < 9 ? 2.5 : 0.6), unit.plan.d + 0.6), rad(25), base + 0.2, d); env.focus(c, 24); }
   limits();
 }
-function limits() { const u = state.view === 'unit' || state.view === 'floor'; pending = u ? { minD: 7, maxD: 120, maxP: rad(58) } : { minD: 30, maxD: 420, maxP: rad(84) }; controls.minDistance = 1; controls.maxDistance = 900; controls.maxPolarAngle = Math.PI; }
+function limits() { const u = state.view === 'unit' || state.view === 'floor'; pending = u ? { minD: 5, maxD: 120, maxP: rad(58) } : { minD: 30, maxD: 420, maxP: rad(84) }; controls.minDistance = 1; controls.maxDistance = 900; controls.maxPolarAngle = Math.PI; }
 function applyToggles() {
   for (const o of open) { if (o.furniture) o.furniture.visible = state.furniture; if (o.lines) o.lines.visible = state.view === 'unit' && state.dims; }
   document.getElementById('labels').className = state.view === 'unit' ? (state.dims ? 'dims' : '') : '';
@@ -209,7 +213,7 @@ function step(dt) {
   }
   updateCut(dt);
   const dk = dockW(); if (Math.abs(dk - dockNow) > 0.3) { dockNow += (dk - dockNow) * Math.min(1, dt * 5); shift(); }
-  life.outdoor = env.outdoor; life.camera = camera; life.shown = !!holder?.visible; life.setNight(env.night); site.update(dt, camera, env.night, env.horizon);
+  life.outdoor = env.outdoor; life.camera = camera; life.shown = !!holder?.visible; life.setNight(env.night); setShellNight(env.night); site.update(dt, camera, env.night, env.horizon);
   life.update(dt); env.update(dt, camera, state.view === 'site' || state.view === 'block');
   camera.updateMatrixWorld(); drawLabels(dt); if (tick++ % 3 === 0 || fly) renderer.shadowMap.needsUpdate = true; // harakatsiz paytda soya har 3-kadrda yangilanadi
   renderer.render(scene, camera);
@@ -217,5 +221,5 @@ function step(dt) {
 resize(); camera.position.set(330, 150, 260); controls.target.set(70, 0, 12); go('site');
 let manual = false;
 renderer.setAnimationLoop((t) => { timer.update(t); if (manual) return; const dt = timer.getDelta(); step(Math.min(0.05, dt));
-  slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 1); if (slow > 90 && res > 1 && devicePixelRatio > 1) { res = res > 1.5 ? 1.5 : 1; slow = 0; resize(); } }); // sekin videokartada aniqlik o'zi pasayadi
+  slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 1); if (slow > 90 && res > 1 && devicePixelRatio > 1) { res = res > 1.5 ? 1.5 : 1; slow = 0; resize(); } else if (slow > 150 && site.detail > 0.4) { site.detail *= 0.7; slow = 0; } }); // sekin videokartada aniqlik o'zi pasayadi
 if (import.meta.env.DEV) window.__app = { get life() { return life; }, app, renderer, camera, step(sec) { manual = true; const n = Math.ceil(sec / 0.05), r = renderer.render; renderer.render = () => {}; for (let i = 0; i < n - 1; i++) step(0.05); renderer.render = r; tick = 0; step(0.05); idle = 0; } };

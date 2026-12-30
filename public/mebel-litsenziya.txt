@@ -1,0 +1,55 @@
+MEBEL MODELLARI — mualliflar va litsenziyalar
+
+Manba: Sweet Home 3D mebel to'plamlari 1.8 (sweethome3d.com). Modellar o'lchami, rangi va zichligi shu loyihaga moslab o'zgartirilgan.
+
+- bed: "Bed", Fabbyone & eTeks, BlendSwap-CC-BY
+- bed2: "Bed", SVAFnemesis, BlendSwap-CC-0
+- nightstand: "Bedside table", Nhumrod, BlendSwap-CC-0
+- lamp: "Lamp", Bulgakov, BlendSwap-CC-BY
+- dresser: "Dresser with drawers", Hsdevys, BlendSwap-CC-BY
+- wardrobe: "Wardrobe", Richu, BlendSwap-CC-BY
+- wardrobe2: "Wardrobe", Ashaihullin, BlendSwap-CC-0
+- sofa: "Couch", MatBot, BlendSwap-CC-BY
+- sofa3: "Sofa 3 seats", Scopia, Scopia
+- corner: "Couch", Karagez, BlendSwap-CC-0
+- arm: "Armchair", TreyClaine, BlendSwap-CC-BY
+- arm2: "Armchair", Kator Legaz, KatorLegaz
+- coffee: "Coffee table", Nikitron, BlendSwap-CC-BY
+- tvstand: "TV stand", Leximumxii, BlendSwap-CC-BY
+- tv: "Wall flat TV", Scopia, Scopia
+- ficus: "Ficus", Scopia, Scopia
+- plant2: "Indoor plant", Betomo16, BlendSwap-CC-BY
+- curtain: "Curtain", Scopia, Scopia
+- base: "Lower cabinet", Vladoffsky, BlendSwap-CC-0
+- drawers: "Drawers cabinet", Vladoffsky, BlendSwap-CC-0
+- sinkcab: "Sink cabinet", Vladoffsky, BlendSwap-CC-0
+- glasscab: "Glass door cabinet", Vladoffsky, BlendSwap-CC-0
+- high: "High cabinet", Vladoffsky, BlendSwap-CC-0
+- upper: "Upper cabinet", Vladoffsky, BlendSwap-CC-0
+- hood: "Range hood", Doniypolo, BlendSwap-CC-0
+- cooktop: "Induction cooker 4 zones", Scopia, Scopia
+- oven: "Oven", Martanda, BlendSwap-CC-0
+- fridge: "Refrigerator", Hilander, BlendSwap-CC-0
+- table: "Table", Scopia, Scopia
+- chair: "Osaka chair", Daniliescudsg, BlendSwap-CC-0
+- bath: "Bath", Jay-Artist, BlendSwap-CC-BY
+- toilet: "Toilets unit", Starapple, BlendSwap-CC-BY
+- basin: "Washbasin", Scopia, Scopia
+- vanity: "Vanity", Dobbs, BlendSwap-CC-0
+- washer: "Clothes washing machine", Scopia, Scopia
+- towel: "Radiator", Gianmariaveronese, BlendSwap-CC-BY
+- mat: "Bathmat", Kator Legaz, KatorLegaz
+- hanger: "Wall hanger", Scopia, Scopia
+- clothes: "Hanging clothes", Kator Legaz, KatorLegaz
+- shoes: "Woman shoes", Scopia, Scopia
+- bookcase: "Full bookcase", Kator Legaz, KatorLegaz
+- floorlamp: "Lamp", Scopia, Scopia
+- laptop: "Laptop", Mayollo, BlendSwap-CC-BY
+- desk: "Desk table", Scopia, Scopia
+- apples: "Apples", Scopia, Scopia
+- mirror: "Vanity", Scopia, Scopia
+- dish: "Plate, glass and cutlery", Kator Legaz, KatorLegaz
+- kettle: "Boiler", Jay-Artist, BlendSwap-CC-BY
+
+CC-0: https://creativecommons.org/publicdomain/zero/1.0/
+CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/

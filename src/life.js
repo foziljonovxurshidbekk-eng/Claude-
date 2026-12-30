@@ -21,14 +21,12 @@ export async function buildLife(scene, site) {
   const moving = []; LANES.forEach(([z, dir, v], l) => { const n = l < 2 ? 6 : 1; for (let i = 0; i < n; i++) moving.push({ z, dir, v: v * R(0.97, 1.03), x: -EDGE + ((i + R(0.1, 0.8)) * 2 * EDGE) / n, m: (i * 2 + l) % 5, y: 0.02, a: dir > 0 ? 0 : Math.PI }); });
   const [crowd, fleet] = await Promise.all([buildCrowd(scene, people), buildCars(scene, [...site.parked, ...moving])]);
 
-  const std = (color, e) => new T.MeshStandardMaterial({ color, emissive: e, emissiveIntensity: 0 }), o = new T.Object3D();
-  const headM = std('#fff', '#fff3d6'), tailM = std('#a22', '#ff2a1a'), lamp = (m) => { const x = new T.InstancedMesh(new T.BoxGeometry(0.16, 0.08, 0.24), m, moving.length * 2); x.frustumCulled = x.visible = false; scene.add(x); return x; }, heads = lamp(headM), tails = lamp(tailM);
   const tread = (p, s) => { const q = crowd.stride(p.who); p.clip = 'walk'; p.phase += s / ((q.walk || 1.4) * p.k); }, rest = (p, dt) => { if (p.clip !== 'idle') { p.clip = 'idle'; p.phase = R(0, 2); } p.phase += dt / crowd.stride(p.who).idle; };
 
   let map = null, group = null; const v = new T.Vector3();
   return {
     moving, outdoor: 1, camera: null, shown: false,
-    setNight(k) { headM.emissiveIntensity = 5 * k; tailM.emissiveIntensity = 2.5 * k; heads.visible = tails.visible = k > 0.1; },
+    setNight(k) { fleet.setNight(k); }, fleet,
     /** Tanlangan xonadon yoki do'kon ichiga odamlarni kiritadi. */
     inside(it, unit) {
       indoor.forEach((p) => { p.on = false; }); map = null; if (!it) return;
@@ -59,8 +57,8 @@ export async function buildLife(scene, site) {
       }
       // guruh burilgan (uy 180° ga qaragan), shuning uchun ichkaridagi yo'nalish ham buriladi
       const back = indoor.map((p) => p.a); indoor.forEach((p) => { p.a += Math.PI; }); crowd.update(this.camera); indoor.forEach((p, i) => { p.a = back[i]; });
-      moving.forEach((c, i) => { c.x += c.dir * c.v * dt; if (Math.abs(c.x) > EDGE) c.x = -c.dir * EDGE; const [hf, hb, hw] = fleet.ends[c.m]; for (const [m, f, y] of [[heads, hf - 0.24, 0.66], [tails, hb + 0.17, 0.8]]) [-1, 1].forEach((e, j) => { const z = e * (hw - 0.32); o.position.set(c.x + c.dir * f, y, c.z + z); o.updateMatrix(); m.setMatrixAt(i * 2 + j, o.matrix); }); });
-      heads.instanceMatrix.needsUpdate = tails.instanceMatrix.needsUpdate = true; fleet.update(this.camera);
+      for (const c of moving) { c.x += c.dir * c.v * dt; if (Math.abs(c.x) > EDGE) c.x = -c.dir * EDGE; }
+      fleet.update(this.camera);
     },
   };
 }

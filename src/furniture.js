@@ -1,55 +1,128 @@
+// MEBEL: haqiqiy 3D modellar (src/mebel, mualliflari public/mebel-litsenziya.txt da). Joylashuvi src/plans.js da.
 import * as T from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { roomLit } from './kit.js';
-const S = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.8, ...o });
-const F = {
-  fabric: S('#7f8c86'), linen: S('#efece4'), blanket: S('#5d7a86'), oak: S('#b98f63', { roughness: 0.6 }), dark: S('#2c2f31', { roughness: 0.4 }), white: S('#f6f6f4', { roughness: 0.3 }),
-  stone: S('#4b4f50', { roughness: 0.3 }), steel: S('#a9b0b3', { metalness: 0.8, roughness: 0.3 }), leaf: S('#4e7a4a'), pot: S('#c9c0b2'), rug: S('#d8cfbf'), warm: S('#c97f53'), screen: S('#15191c', { roughness: 0.15 }),
-};
-const goods = ['#c25b4a', '#d9a441', '#4a86a8', '#6a9a5b', '#e8e2d4'].map((c) => S(c));
-[...Object.values(F), ...goods].forEach(roomLit);
-export const lampShade = S('#f3e6cf', { emissive: '#ffc983', emissiveIntensity: 0 });
-const cache = new Map();
-const rb = (w, h, d) => { const k = [w, h, d].map((n) => n.toFixed(3)).join(); if (!cache.has(k)) cache.set(k, new RoundedBoxGeometry(w, h, d, 2, Math.min(0.05, w / 4, h / 4, d / 4))); return cache.get(k); };
-const cyl = (r1, r2, h) => { const k = `c${r1},${r2},${h}`; if (!cache.has(k)) cache.set(k, new T.CylinderGeometry(r1, r2, h, 20)); return cache.get(k); };
+import { roomLit, canvasTex, box } from './kit.js';
+import { bytes } from './tex.js';
+const file = import.meta.glob('./mebel/mebel.json', { import: 'default' }), urls = import.meta.glob('./mebel/*.webp', { eager: true, query: '?url', import: 'default' }), loader = new T.TextureLoader();
+let DATA = null; export const loadFurniture = async () => { DATA = await file['./mebel/mebel.json'](); };
 
-const make = {
-  bed(p, _, w = 1.65) {
-    p(F.oak, rb(w + 0.1, 0.26, 2.08), 0, 0.17, 0); p(F.oak, rb(w + 0.16, 1, 0.09), 0, 0.5, -1.03); p(F.linen, rb(w, 0.24, 2), 0, 0.4, 0.01);
-    p(F.blanket, rb(w + 0.05, 0.1, 1.25), 0, 0.51, 0.39);
-    for (const x of w > 1.3 ? [-w / 4, w / 4] : [0]) p(F.white, rb(0.62, 0.15, 0.4), x, 0.58, -0.7);
-    if (w > 1.3) for (const x of [-1.1, 1.1]) { p(F.oak, rb(0.42, 0.45, 0.4), x, 0.23, -0.8); p(lampShade, cyl(0.1, 0.14, 0.22), x, 0.6, -0.8); }
-  },
-  single(p) { make.bed(p, 0, 1.05); },
-  wardrobe(p, l = 2) { p(F.linen, rb(l, 2.2, 0.6), 0, 1.1, 0); const n = Math.round(l / 0.55); for (let i = 1; i < n; i++) p(F.dark, rb(0.012, 2, 0.02), -l / 2 + (l * i) / n, 1.1, 0.3); },
-  cabinet(p, l = 1.4) { p(F.oak, rb(l, 0.9, 0.34), 0, 0.45, 0); },
-  desk(p) { p(F.oak, rb(1.3, 0.05, 0.6), 0, 0.74, 0); for (const x of [-0.6, 0.6]) p(F.dark, rb(0.05, 0.72, 0.5), x, 0.36, 0); p(F.screen, rb(0.6, 0.36, 0.03), 0, 1.0, -0.15); p(F.warm, rb(0.45, 0.08, 0.45), 0, 0.46, 0.55); p(F.warm, rb(0.45, 0.45, 0.06), 0, 0.72, 0.78); },
-  sofa(p) { p(F.fabric, rb(2.2, 0.42, 0.95), 0, 0.23, 0); p(F.fabric, rb(2.2, 0.5, 0.22), 0, 0.6, -0.37); for (const x of [-1, 1]) p(F.fabric, rb(0.2, 0.28, 0.95), x, 0.54, 0); for (const x of [-0.45, 0.45]) p(F.linen, rb(0.87, 0.14, 0.7), x, 0.48, 0.1); p(F.warm, rb(0.4, 0.36, 0.14), -0.65, 0.7, -0.15); p(F.dark, cyl(0.015, 0.015, 1.4), -1.32, 0.7, -0.3); p(F.dark, cyl(0.14, 0.14, 0.03), -1.32, 0.02, -0.3); p(lampShade, cyl(0.14, 0.2, 0.28), -1.32, 1.5, -0.3); },
-  tv(p) { p(F.oak, rb(1.8, 0.4, 0.38), 0, 0.22, 0); p(F.screen, rb(1.35, 0.76, 0.04), 0, 0.95, -0.08); },
-  rug(p) { p(F.rug, rb(2.4, 0.025, 1.6), 0, 0.02, 0); p(F.oak, cyl(0.38, 0.38, 0.05), 0, 0.38, 0); p(F.dark, cyl(0.04, 0.2, 0.36), 0, 0.19, 0); },
-  kitchen(p, l = 3) { p(F.white, rb(l, 0.86, 0.6), 0, 0.43, 0); p(F.stone, rb(l + 0.02, 0.05, 0.63), 0, 0.89, 0); p(F.steel, rb(0.55, 0.03, 0.42), -l / 4, 0.92, 0); p(F.screen, rb(0.58, 0.02, 0.5), l / 5, 0.925, 0); p(F.steel, rb(0.65, 1.95, 0.64), l / 2 - 0.32, 0.98, 0); for (let i = 1; i < l / 0.6; i++) p(F.dark, rb(0.012, 0.76, 0.02), -l / 2 + i * 0.6, 0.45, 0.3); },
-  table(p) { p(F.oak, rb(1.25, 0.05, 0.8), 0, 0.75, 0); for (const x of [-0.5, 0.5]) for (const z of [-0.3, 0.3]) p(F.dark, rb(0.05, 0.73, 0.05), x, 0.37, z); for (const x of [-0.3, 0.3]) for (const z of [-1, 1]) { p(F.warm, rb(0.42, 0.07, 0.42), x, 0.46, z * 0.58); p(F.warm, rb(0.42, 0.45, 0.05), x, 0.7, z * 0.78); p(F.dark, rb(0.3, 0.42, 0.3), x, 0.22, z * 0.58); } },
-  tub(p, l = 1.35) { p(F.white, rb(l, 0.55, 0.75), 0, 0.28, 0); p(F.steel, rb(l - 0.23, 0.02, 0.52), 0, 0.555, 0); },
-  toilet(p) { p(F.white, rb(0.38, 0.4, 0.5), 0, 0.2, 0.05); p(F.white, rb(0.4, 0.75, 0.16), 0, 0.38, -0.24); p(F.linen, rb(0.36, 0.04, 0.42), 0, 0.42, 0.09); },
-  sink(p) { p(F.oak, rb(0.6, 0.5, 0.42), 0, 0.55, 0); p(F.white, rb(0.62, 0.1, 0.44), 0, 0.84, 0); p(F.steel, cyl(0.02, 0.02, 0.2), 0, 0.97, -0.1); },
-  plant(p) { p(F.pot, cyl(0.2, 0.15, 0.36), 0, 0.18, 0); for (let i = 0; i < 7; i++) p(F.leaf, rb(0.1, 0.7, 0.24), Math.sin(i * 0.9) * 0.13, 0.7, Math.cos(i * 0.9) * 0.13, i * 0.9, 0.32); },
-  counter(p, l = 2) { p(F.oak, rb(l, 1, 0.6), 0, 0.5, 0); p(F.stone, rb(l + 0.1, 0.05, 0.7), 0, 1.02, 0); p(F.screen, rb(0.35, 0.28, 0.04), 0.3, 1.2, 0); },
-  shelf(p, l = 2.4) { for (const y of [0.15, 0.6, 1.05, 1.5]) p(F.white, rb(l, 0.04, 0.7), 0, y, 0); p(F.steel, rb(l, 1.5, 0.04), 0, 0.75, 0); for (const z of [-0.2, 0.2]) for (const y of [0.32, 0.77, 1.22]) for (let i = 0; i < l / 0.4 - 1; i++) p(goods[(i * 3 + Math.round(y * 5) + (z > 0 ? 1 : 0)) % 5], rb(0.3, 0.28, 0.24), -l / 2 + 0.3 + i * 0.4, y, z); },
-  rack(p, l = 4) { for (const y of [0.2, 0.8, 1.4]) { p(F.steel, rb(l, 0.04, 0.45), 0, y, 0); for (let i = 0; i < l / 0.6 - 1; i++) p(goods[(i + Math.round(y * 5)) % 5], rb(0.42, 0.36, 0.34), -l / 2 + 0.4 + i * 0.6, y + 0.21, 0); } },
+// --- materiallar: mato to'qimasi, yog'och, metall, chinni har biri o'zicha yaltiraydi
+const weave = canvasTex(256, (g, s) => { g.fillStyle = '#808080'; g.fillRect(0, 0, s, s); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const u = (x + y) % 2; g.fillStyle = u ? `rgba(255,255,255,${0.25 + Math.random() * 0.2})` : `rgba(0,0,0,${0.2 + Math.random() * 0.2})`; g.fillRect(x * 8 + 1, y * 8 + 1, u ? 7 : 6, u ? 6 : 7); } }, 0.16);
+weave.colorSpace = T.NoColorSpace;
+const rugT = canvasTex(1024, (g, s) => {
+  g.fillStyle = '#d9d0c1'; g.fillRect(0, 0, s, s); g.strokeStyle = '#8c8272'; g.lineWidth = 5; for (const m of [36, 56]) g.strokeRect(m, m, s - 2 * m, s - 2 * m);
+  g.lineWidth = 4; for (let i = -8; i < 17; i++) for (const d of [1, -1]) { g.save(); g.beginPath(); g.rect(70, 70, s - 140, s - 140); g.clip(); g.beginPath(); g.moveTo(i * 128, d > 0 ? 0 : s); g.lineTo(i * 128 + s / 2, d > 0 ? s : 0); g.stroke(); g.restore(); }
+  for (let i = 0; i < 60000; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,250,240' : '70,60,48'},.1)`; g.fillRect(Math.random() * s, Math.random() * s, 2, 5); }
+}, 1);
+const std = (o) => roomLit(new T.MeshStandardMaterial(o));
+const FAB = { bumpMap: weave, bumpScale: 1.4, roughness: 0.96 };
+export const lampShade = new T.MeshStandardMaterial({ color: '#f3e6cf', roughness: 0.9, emissive: '#ffc983', emissiveIntensity: 0, side: T.DoubleSide });
+const X = { white: std({ color: '#eceae6', roughness: 0.45 }), steel: std({ color: '#b9bec1', metalness: 0.9, roughness: 0.28 }), dark: std({ color: '#26282a', roughness: 0.45 }), oak: std({ color: '#a5825c', roughness: 0.6 }), stone: std({ color: '#55575a', roughness: 0.35 }), rug: std({ map: rugT, roughness: 1 }) };
+const goods = ['#a8483a', '#c99a45', '#3f7391', '#5f8a53', '#dcd5c6'].map((c) => std({ color: c, roughness: 0.6 }));
+// Rang uyg'unligi: iliq kulrang mato, eman, oq fasad
+const TINT = {
+  bed: { couch: '#c9c0b2', mattress: '#efece6', sheet: '#8b9a94', bianco: '#f4f2ee', leftPillow: '#f1eee8', rightPillow: '#f1eee8', bed: '#6f5a45' },
+  bed2: { Pillow: '#f3f0ea', Bed: '#efece6', Blanquet: '#a99c8b', Mattress: '#f0ede7', Frame: '#dad4ca' },
+  sofa: { Cushion: '#8d8a83', Base: '#77746e' }, arm2: { TEXTILE_generic: '#a7683f' }, towel: { brown: '#cfc8bc', 'fabric.brown.smooth': '#cfc8bc' }, washer: { 'red-plastic': '#888' }, desk: { white_wood: '#e9e6e0' },
 };
+const isFab = /pillow|couch|mattress|sheet|bianco|blanquet|cushion|^base$|fabric|textile|beige|cosins|jacket|brown|^bed$|bathmat|beige_/i, isMetal = /metal|alu|handle|steel|chrome|rail|grip|inox|feet|legs$|knife|spoon|fork|cromo|galvan/i, isCer = /porcelain|ceramic|bath-plastic|pica|crockery/i, isGlass = /glass|vidro|pane|mirror|reflect/i;
+const mats = new Map();
+function material(id, q) {
+  const key = `${id}|${q.m}`; if (mats.has(key)) return mats.get(key);
+  let m; const col = TINT[id]?.[q.m], o = { color: col ?? new T.Color().setRGB(...q.kd, T.SRGBColorSpace) };
+  if (q.map) { const t = loader.load(urls[`./mebel/mebel-${q.map}.webp`], () => { if (m.userData.late) { m.map = t; m.color.set('#fff'); m.needsUpdate = true; } }); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; o.map = t; if (q.al) { o.alphaTest = 0.4; o.side = T.DoubleSide; } }
+  if (/shade|lamp_tile/i.test(q.m)) m = lampShade;
+  else if (/mirror|reflect/i.test(q.m)) m = std({ color: '#c8d0d2', metalness: 1, roughness: 0.04 });
+  else if (/screen|cooker/i.test(q.m) || id === 'cooktop') m = std({ ...o, color: '#111', map: id === 'cooktop' ? o.map : null, roughness: 0.08 });
+  else if (isGlass.test(q.m) && q.d < 1) m = std({ color: '#b9c9cc', transparent: true, opacity: 0.3, roughness: 0.05, depthWrite: false });
+  else if (isCer.test(q.m)) m = std({ color: '#f4f3f0', roughness: 0.1 });
+  else if (isFab.test(q.m)) m = std({ ...o, ...FAB, ...(q.map ? { bumpMap: null } : {}) });
+  else if (isMetal.test(q.m)) m = std({ ...o, metalness: 0.85, roughness: 0.3 });
+  else m = std({ ...o, roughness: q.map ? 0.58 : q.ns > 80 ? 0.3 : 0.5 });
+  // tekstura yuklanguncha mebel o'z rangida turadi, qora ko'rinmaydi
+  if (m.map) { m.userData.late = true; if (!m.map.image) { if (!q.al) m.map = null; m.color.set('#a08c74'); } else m.color.set('#fff'); }
+  if (id === 'clothes' || id === 'ficus') m.side = T.DoubleSide;
+  mats.set(key, m); return m;
+}
+const CURTAIN = std({ color: '#d6cfc2', roughness: 0.95, side: T.DoubleSide });
+/** Parda: burmalari yumshoq to'lqin, polgacha tushadi. */
+const drape = (l, h = 2.55) => { const g = new T.PlaneGeometry(l, h, 48, 1), a = g.attributes.position; for (let i = 0; i < a.count; i++) { a.setZ(i, Math.sin((a.getX(i) / l) * Math.PI * 9) * 0.035); a.setY(i, a.getY(i) + h / 2 + 0.02); } g.computeVertexNormals(); return g; };
+const geos = new Map();
+/** Modelning shakllari: [material, shakl]. Asosi y = 0 da, orqasi -z da. */
+function model(id) {
+  if (geos.has(id)) return geos.get(id);
+  const r = DATA[id].parts.map((q) => {
+    const p = new Uint16Array(bytes(q.p)), a = new Float32Array(p.length); for (let k = 0; k < p.length; k++) a[k] = q.lo[k % 3] + (p[k] / 65535) * q.s[k % 3];
+    const n = new Int8Array(bytes(q.nr)), nf = Float32Array.from(n, (x) => x / 127), cnt = a.length / 3; let uv;
+    if (q.uv) uv = new Float32Array(bytes(q.uv)); else { uv = new Float32Array(cnt * 2); for (let i = 0; i < cnt; i++) { const [x, y, z] = [0, 1, 2].map((k) => Math.abs(nf[i * 3 + k])); uv[i * 2] = x > y && x > z ? a[i * 3 + 2] : a[i * 3]; uv[i * 2 + 1] = y > x && y > z ? a[i * 3 + 2] : a[i * 3 + 1]; } }
+    const idx = q.w === 4 ? new Uint32Array(bytes(q.i)) : new Uint16Array(bytes(q.i));
+    return [material(id, q), new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(a, 3)).setAttribute('normal', new T.BufferAttribute(nf, 3)).setAttribute('uv', new T.BufferAttribute(uv, 2)).setIndex(new T.BufferAttribute(Uint32Array.from(idx), 1))];
+  });
+  geos.set(id, r); return r;
+}
+const bx = (w, h, d) => box(w, h, d, 0, 0, 0);
+
+// --- to'plamlar. m(model, x, y, z, burilish, [kattalik]) — tayyor model; p(material, shakl, x, y, z) — oddiy qism
+const MOD = { F: 0.72, H: 0.6, D: 0.6, S: 0.6, B: 0.6, C: 0.6, W: 0.62 }; // oshxona bo'laklari
+const make = {
+  bed(m, p, w = 1.75) { const k = w / 1.889; m('bed', 0, 0, 0, 0, [k, 1, 0.96]); },
+  bed2(m, p, w = 1.8) { const k = w / 2.022; m('bed2', 0, 0, 0, 0, [k, k, 0.93]); },
+  night(m) { m('nightstand', 0, 0, 0); m('lamp', 0, 0.454, 0, 0, 0.95); },
+  wardrobe(m, p, l = 1.735) { m('wardrobe', 0, 0, 0, 0, [l / 1.735, 1.05, 1]); },
+  wardrobe2(m, p, l = 2) { m('wardrobe2', 0, 0, 0, 0, [l / 2, 0.95, 0.95]); },
+  dresser(m, p, l = 1.4) { m('dresser', 0, 0, 0, 0, [l / 1.605, 1, 0.85]); m('plant2', l / 2 - 0.24, 0.81, 0, 0, 0.45); },
+  chest(m, p, l = 1.4) { m('dresser', 0, 0, 0, 0, [l / 1.605, 1, 0.85]); },
+  sofa(m, p, l = 2.1) { m('sofa', 0, 0, 0, 0, [l / 2.01, 1, 1]); },
+  arm(m) { m('arm', 0, 0, 0, 0, 0.95); }, arm2(m) { m('arm2', 0, 0, 0); },
+  tv(m, p, l = 1.6) { m('tvstand', 0, 0, 0, 0, [l / 1.351, 0.9, 0.86]); m('tv', 0, 0.72, -0.13, 0, 1.25); },
+  tvwall(m) { m('tv', 0, 0.95, 0, 0, 1.15); },
+  rug(m, p, l = 2.4) { p(X.rug, new T.PlaneGeometry(l, l * 0.68).rotateX(-Math.PI / 2), 0, 0.022, 0); m('coffee', 0, 0.01, 0, 0, [0.9, 0.85, 0.85]); },
+  bookcase(m) { m('bookcase', 0, 0, 0, 0, [1, 0.98, 0.9]); },
+  table(m, p, l = 1.4, n = 4) { // n: stullar soni; stol orqasi (-z) devorga
+    m('table', 0, 0, 0, 0, [l / 1.5, 1, 1.05]); const at = l / 4 + 0.02, front = [[-at, 0.5, 180], [at, 0.5, 180]], ends = [[l / 2 + 0.2, 0, -90], [-l / 2 - 0.2, 0, 90]];
+    for (const [x, z, a] of [...front, ...ends].slice(0, n)) m('chair', x, 0, z, a); m('apples', 0, 0.75, -0.08, 0, 0.8);
+  },
+  table2(m, p, l = 0.9) { m('table', 0, 0, 0, 0, [l / 1.5, 1, 0.95]); for (const s of [1, -1]) m('chair', s * (l / 2 + 0.17), 0, 0, -90 * s); m('apples', 0, 0.75, -0.05, 0, 0.7); },
+  kitchen(m, p, run = 'FHDSCB') {
+    let x = -[...run].reduce((s, k) => s + MOD[k], 0) / 2; const y2 = 1.45;
+    [...run].forEach((k, i) => { const w = MOD[k], c = x + w / 2; x += w;
+      if (k === 'F') { m('fridge', c, 0, 0.02, 0, [0.78, 1.08, 0.7]); return; } if (k === 'H') { m('high', c, 0, 0); return; }
+      if (k === 'W') { m('washer', c, 0, 0); p(X.stone, bx(w, 0.04, 0.62), c, 0.865, 0); } else m({ D: 'drawers', S: 'sinkcab', B: 'base', C: 'drawers' }[k], c, 0, 0);
+      if (k === 'C') { m('cooktop', c, 0.886, 0); m('hood', c, y2 + 0.08, -0.14); } else m(k === 'S' && run.length > 5 ? 'glasscab' : 'upper', c, y2, -0.1);
+      if (k === 'B') m('kettle', c, 0.886, -0.05, 30);
+    });
+  },
+  tub(m, p, l = 1.5) { m('bath', 0, 0, 0, 0, [l / 1.801, 0.88, 1]); }, toilet(m) { m('toilet', 0, 0, 0, 0, [0.84, 1, 0.76]); },
+  basin(m, p, l = 0.6) { m('vanity', 0, 0, 0, 0, [l / 0.904, 0.92, 0.66]); p(X.steel, bx(l * 0.9 + 0.03, 0.83, 0.02), 0, 1.6, -0.215); p(mirror, bx(l * 0.9, 0.8, 0.01), 0, 1.6, -0.2); },
+  washer(m) { m('washer', 0, 0, 0); }, mat(m) { m('mat', 0, 0.015, 0); }, towel(m) { m('towel', 0, 0.55, 0, 0, 0.9); },
+  hanger(m) { m('hanger', 0, 1.72, 0, 0, 1.6); m('clothes', 0, 0.75, 0.16, 0, [1, 0.85, 0.8]); m('shoes', 0.1, 0.02, 0.12); },
+  desk(m) { m('desk', 0, 0, 0); m('laptop', -0.1, 0.746, 0.02); m('chair', -0.1, 0, 0.5, 180); },
+  ficus(m) { m('plant2', 0, 0, 0, 40, [0.95, 1.45, 0.95]); }, plant(m, p, k = 1.1) { m('plant2', 0, 0, 0, 0, k); },
+  // do'kon jihozlari
+  toiletS(m) { make.toilet(m); }, sink(m) { m('basin', 0, 0.45, 0, 0, [0.8, 0.9, 0.75]); },
+  counter(m, p, l = 2) { p(X.oak, bx(l, 1, 0.6), 0, 0.5, 0); p(X.stone, bx(l + 0.1, 0.05, 0.7), 0, 1.02, 0); m('laptop', 0.3, 1.045, 0, 180); },
+  shelf(m, p, l = 2.4) { for (const y of [0.15, 0.6, 1.05, 1.5]) p(X.white, bx(l, 0.03, 0.7), 0, y, 0); p(X.steel, bx(l, 1.5, 0.03), 0, 0.75, 0); for (const z of [-0.2, 0.2]) for (const y of [0.165, 0.615, 1.065]) for (let i = 0; i < l / 0.2 - 1; i++) { const h = 0.2 + ((i * 7 + (z > 0 ? 3 : 0)) % 5) * 0.03, c = Math.floor((i + (z > 0 ? 4 : 0)) / 3); p(goods[(c * 3 + Math.round(y * 5)) % 5], bx(0.15, h, 0.22), -l / 2 + 0.2 + i * 0.2, y + h / 2, z); } },
+  rack(m, p, l = 4) { for (const y of [0.2, 0.8, 1.4]) { p(X.steel, bx(l, 0.03, 0.45), 0, y, 0); for (let i = 0; i < l / 0.32 - 1; i++) { const h = 0.24 + ((i * 5) % 4) * 0.04; p(goods[(Math.floor(i / 2) + Math.round(y * 5)) % 5], bx(0.26, h, 0.32), -l / 2 + 0.3 + i * 0.32, y + 0.015 + h / 2, 0); } } },
+};
+const mirror = std({ color: '#d5dcde', metalness: 1, roughness: 0.03 });
+const SOFT = new Set(['rug', 'mat', 'towel', 'tvwall']);
 
 /** Xonadon mebeli: bir materialdagi hamma detallar bitta shaklga yig'iladi (tez chizilishi uchun). */
 export function furnish(plan) {
   const g = new T.Group(), boxes = (g.userData.boxes = []), b3 = new T.Box3(), by = new Map(), o = new T.Object3D(), c = new T.Object3D(); o.add(c);
-  for (const [t, x, z, a, l] of plan.furniture) {
-    o.position.set(x, 0.02, z); o.rotation.y = T.MathUtils.degToRad(a);
-    const area = new T.Box3(); make[t]((mat, geo, px, py, pz, ry = 0, rx = 0) => {
-      c.position.set(px, py, pz); c.rotation.set(rx, ry, 0, 'YXZ'); o.updateMatrixWorld(true);
-      const k = geo.index ? geo.toNonIndexed() : geo.clone(); k.clearGroups(); k.applyMatrix4(c.matrixWorld); k.computeBoundingBox(); area.union(b3.copy(k.boundingBox)); if (!by.has(mat)) by.set(mat, []); by.get(mat).push(k);
-    }, l);
-    if (t !== 'rug') boxes.push([area.min.x, area.min.z, area.max.x - area.min.x, area.max.z - area.min.z]); else boxes.push([x - 0.38, z - 0.38, 0.76, 0.76]);
-  }
-  for (const [mat, list] of by) { const m = new T.Mesh(mergeGeometries(list), mat); m.castShadow = m.receiveShadow = true; g.add(m); list.forEach((k) => k.dispose()); }
+  const one = (t, x, z, a, l, n, y0 = 0.015) => {
+    const area = new T.Box3(), put = (mat, geo) => { const k = geo.clone(); k.applyMatrix4(c.matrixWorld); if (!k.index) k.setIndex([...Array(k.attributes.position.count).keys()]); k.computeBoundingBox(); area.union(b3.copy(k.boundingBox)); if (!by.has(mat)) by.set(mat, []); by.get(mat).push(k); };
+    const at = (px, py, pz, ry, s) => { o.position.set(x, y0, z); o.rotation.y = T.MathUtils.degToRad(a); c.position.set(px, py, pz); c.rotation.set(0, T.MathUtils.degToRad(ry), 0); Array.isArray(s) ? c.scale.set(...s) : c.scale.setScalar(s); o.updateMatrixWorld(true); };
+    const m = (id, px, py, pz, ry = 0, s = 1) => { at(px, py, pz, ry, s); for (const [mat, geo] of model(id)) put(mat, geo); };
+    const p = (mat, geo, px, py, pz) => { at(px, py, pz, 0, 1); put(mat, geo); };
+    if (t === 'curtain') { p(CURTAIN, drape(l), 0, 0, 0); return; }
+    make[t](m, p, l, n); if (!SOFT.has(t)) boxes.push([area.min.x, area.min.z, area.max.x - area.min.x, area.max.z - area.min.z]);
+    if (t === 'rug') { const w = Math.abs(a) % 180 === 90 ? [0.6, 1.08] : [1.08, 0.6]; boxes.push([x - w[0] / 2, z - w[1] / 2, ...w]); }
+  };
+  for (const [t, x, z, a, l, n] of plan.furniture) one(t, x, z, a, l, n);
+  // pardalar: har deraza yonida, xona tomonda
+  const inRoom = (x, z) => plan.list.find((q) => q.f === 'wood' && q.parts.some(([a, b, w, d]) => x > a && x < a + w && z > b && z < b + d));
+  for (const q of plan.opens) if (q.t === 'win') { const [x, z, w, d] = q.r, h = w > d, L = h ? w : d; for (const s of [1, -1]) { const px = h ? x + w / 2 : s > 0 ? x + w + 0.09 : x - 0.09, pz = h ? (s > 0 ? z + d + 0.09 : z - 0.09) : z + d / 2; if (inRoom(px, pz)) for (const e of [-1, 1]) { const off = e * (L / 2 - 0.04); if (inRoom(h ? px + off : px, h ? pz : pz + off)) one('curtain', h ? px + off : px, h ? pz : pz + off, h ? 0 : 90, 0.34); } } }
+  for (const [mat, list] of by) { const m = new T.Mesh(mergeGeometries(list), mat); m.castShadow = !mat.transparent; m.receiveShadow = true; g.add(m); list.forEach((k) => k.dispose()); }
   return g;
 }

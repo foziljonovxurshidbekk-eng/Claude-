@@ -5,10 +5,10 @@ import { lampShade } from './furniture.js';
 import { lampMat, leafMats, cityLit } from './site.js';
 
 export const TIMES = {
-  morning: { label: 'Tong', az: 100, el: 17, sun: '#ffd2a0', i: 3.0, top: '#5f92c4', hor: '#f3d9bd', amb: 0.75, night: 0, exp: 0.95 },
-  day: { label: 'Kun', az: 145, el: 52, sun: '#fff3e2', i: 3.6, top: '#3b7dc2', hor: '#cfe2ee', amb: 0.85, night: 0, exp: 0.9 },
-  evening: { label: 'Oqshom', az: 240, el: 15, sun: '#ffb482', i: 3.2, top: '#5a6da3', hor: '#f3bd98', amb: 1.5, night: 0.5, exp: 1.2 },
-  night: { label: 'Tun', az: 210, el: 42, sun: '#9db8e8', i: 0.8, top: '#0d1832', hor: '#2c3c60', amb: 1.1, night: 1, exp: 1.25 },
+  morning: { label: 'Tong', az: 100, el: 17, sun: '#ffd2a0', i: 3.0, top: '#5f92c4', hor: '#f3d9bd', amb: 1.0, night: 0, exp: 1.2 },
+  day: { label: 'Kun', az: 145, el: 52, sun: '#fff3e2', i: 3.6, top: '#3b7dc2', hor: '#cfe2ee', amb: 1.15, night: 0, exp: 1.12 },
+  evening: { label: 'Oqshom', az: 240, el: 15, sun: '#ffcda3', i: 3.2, top: '#5a6da3', hor: '#e9c6ae', amb: 1.5, night: 0.5, exp: 1.45 },
+  night: { label: 'Tun', az: 210, el: 42, sun: '#9db8e8', i: 0.8, top: '#070c18', hor: '#1c2638', amb: 1.1, night: 1, exp: 1.5 },
 };
 export const WEATHER = {
   clear: { label: 'Ochiq', cloud: 0.32, dim: 1, fog: 0.0009, grey: 0, rain: 0, snow: 0 },
@@ -74,16 +74,16 @@ export function buildEnv(scene, renderer) {
 
   function apply() {
     const az = T.MathUtils.degToRad(cur.az), el = T.MathUtils.degToRad(cur.el); uni.dir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
-    sun.color.copy(cur.sun); sun.intensity = cur.i; hemi.color.copy(cur.hor).lerp(cur.top, 0.3).lerp(C('#fff'), 0.35); hemi.intensity = cur.amb;
+    sun.color.copy(cur.sun); sun.intensity = cur.i; hemi.color.copy(cur.hor).lerp(cur.top, 0.12).lerp(C('#fff6ea'), 0.62); hemi.intensity = cur.amb;
     uni.top.value.copy(cur.top); uni.hor.value.copy(cur.hor); uni.sunC.value.copy(cur.sun).multiplyScalar(Math.min(1, cur.i / 3)); uni.cloud.value = cur.cloud; uni.night.value = cur.dark;
     scene.fog.color.copy(cur.hor); scene.fog.density = cur.fog; renderer.toneMappingExposure = cur.exp; night = cur.night;
-    setRoomNight(night); lampShade.emissiveIntensity = 2.2 * night; M.glassLit.emissiveIntensity = 1.7 * night; M.shopGlass.emissiveIntensity = 0.25 + 0.95 * night; M.curtain.emissiveIntensity = 0.9 * night; lampMat.emissiveIntensity = 3.5 * night;
+    setRoomNight(Math.max(0.3 * (1 - night), night)); lampShade.emissiveIntensity = 2.2 * night; lampMat.emissiveIntensity = 3.5 * night;
     for (const q of snowy) q.m.color.copy(q.c).lerp(white, q.k * cur.snow).multiplyScalar(q.m === M.paving || q.m === M.asphalt ? 1 - 0.3 * cur.rain : 1);
     if (cur.snow > 0.5 !== (M.grass.map === null)) for (const q of [snowy[0]]) { q.m.map = cur.snow > 0.5 ? null : q.map; q.m.needsUpdate = true; }
     M.asphalt.roughness = 0.95 - 0.6 * cur.rain; M.paving.roughness = 0.85 - 0.5 * cur.rain;
     ground.material.color.copy(cur.hor).multiplyScalar(0.45);
   }
-  function bake() { dome2.material = dome.material; const old = rt; const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; rt = pm.fromScene(envScene, 0, 1, 3000); renderer.toneMapping = tm; scene.environment = rt.texture; scene.environmentIntensity = 0.55; old?.dispose(); }
+  function bake() { dome2.material = dome.material; const old = rt; const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; rt = pm.fromScene(envScene, 0, 1, 3000); renderer.toneMapping = tm; scene.environment = rt.texture; scene.environmentIntensity = 0.5; old?.dispose(); }
   apply(); bake();
 
   return {
