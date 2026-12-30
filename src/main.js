@@ -61,19 +61,48 @@ const fit = (w, d) => { const usable = Math.max(320, innerWidth - pad.l - pad.r)
 function clearOpen() { open.forEach((o) => dispose(o.group)); open = []; labels.forEach((l) => l.el.remove()); labels = []; }
 function addLabel(l, parent) { const el = document.createElement('div'); el.className = `lb lb-${l.type}`; if (l.sub) { el.append(l.text); const s = document.createElement('span'); s.textContent = l.sub; el.append(s); } else el.textContent = l.text; if (l.color) el.style.setProperty('--c', l.color); document.getElementById('labels').append(el); labels.push({ ...l, el, parent }); }
 
-/** Tanlangan qavatdan yuqorisini ko'tarib "qirqadi". */
-function setCut(blockId, floor) {
-  for (const b of blocks.values()) b.floors.forEach((m, i) => { const up = b.id === blockId && floor && i + 1 > floor, self = b.id === blockId && floor === i + 1; m.userData.lift = up ? 1 : 0; m.userData.hide = self; });
+// --- qirqim: bino joyida turadi, kesuvchi tekislik tepadan tanlangan qavatgacha silliq tushadi
+renderer.localClippingEnabled = true;
+const FULL = 20, CUT_TIME = 1.7;
+for (const b of blocks.values()) {
+  b.cut = { y: FULL, from: FULL, to: FULL, t: 1, plane: new T.Plane(new T.Vector3(0, -1, 0), FULL), mats: new Map(), on: false };
+  b.floors.forEach((f) => f.traverse((m) => { if (m.isMesh) m.userData.mat = m.material; }));
 }
+function setCut(blockId, floor) {
+  for (const b of blocks.values()) {
+    const c = b.cut, to = b.id === blockId && floor ? b.root.position.y + (floor - 1) * BLOCK.h + 0.03 : FULL;
+    if (to !== c.to) Object.assign(c, { from: Math.min(c.y, 19), to, t: 0 });
+  }
+}
+function clipOn(b, on) {
+  const c = b.cut; if (c.on === on) return; c.on = on;
+  b.floors.forEach((f) => f.traverse((m) => {
+    if (!m.isMesh) return; const src = m.userData.mat;
+    if (on && !c.mats.has(src)) { const k = src.clone(); Object.assign(k, { clippingPlanes: [c.plane], clipShadows: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); c.mats.set(src, k); }
+    m.material = on ? c.mats.get(src) : src;
+  }));
+}
+function updateCut(dt) {
+  for (const b of blocks.values()) {
+    const c = b.cut;
+    if (c.t < 1) { c.t = Math.min(1, c.t + dt / CUT_TIME); const e = c.t * c.t * (3 - 2 * c.t); c.y = c.from + (Math.min(c.to, 19) - c.from) * e; if (c.t === 1) c.y = c.to; }
+    c.plane.constant = c.y; clipOn(b, c.y < FULL);
+    if (c.on) for (const [src, k] of c.mats) { k.color.copy(src.color); if (k.emissive) k.emissiveIntensity = src.emissiveIntensity; }
+    b.floors.forEach((m) => { m.visible = b.root.position.y + m.position.y < c.y - 0.05; });
+  }
+  // ichki ko'rinish tekislik shu qavatga yetganda ochiladi (yuqoridan ham, pastdan ham)
+  if (holder) { const y = blocks.get(state.block).cut.y - holder.position.y; holder.visible = y < 2.75 && y > 0.1; }
+}
+let holder = null;
 let pending = null;
 function go(view, { block = null, floor = null, unit = null } = {}) {
   const same = state.view === 'unit' && view === 'unit' && state.block === block && state.floor === floor;
   Object.assign(state, { view, block, floor, unit }); idle = 0; hover.visible = false;
-  clearOpen(); setCut(block, view === 'floor' || view === 'unit' ? floor : null);
+  clearOpen(); holder = null; setCut(block, view === 'floor' || view === 'unit' ? floor : null);
   const b = blocks.get(block), y = floor ? (floor - 1) * BLOCK.h : 0;
   if (view === 'floor' || view === 'unit') {
     const show = units.filter((u) => u.block === block && u.floor === floor && (view === 'floor' || u === unit));
-    const holder = new T.Group(); holder.position.y = y + 0.02; b.inner.add(holder);
+    holder = new T.Group(); holder.position.y = y + 0.02; b.inner.add(holder);
     for (const u of show) { const it = interior(u); holder.add(it.group); it.furniture.visible = state.furniture; it.lines.visible = false; it.unit = u; if (view === 'unit') it.labels.forEach((l) => addLabel(l, it.group)); else addLabel({ type: 'unit', text: u.kind === 'shop' ? `Do'kon ${u.no}` : `№ ${u.no} · ${u.rooms} xona`, sub: `${u.area.toFixed(1)} m²`, color: STATUS[u.status].color, pos: new T.Vector3(u.plan.w / 2, 2.4, u.plan.d / 2) }, it.group); open.push(it); }
     if (view === 'floor') holder.add(coreInterior());
     open.push({ group: holder, furniture: null, lines: null });
@@ -140,10 +169,7 @@ function step(dt) {
     controls.autoRotate = state.rotate && (idle > 4) && !document.getElementById('drawing').open; controls.autoRotateSpeed = plan ? 0.9 : 0.55; controls.update(dt);
     if (idle > IDLE * 2 && state.view !== 'site') { document.getElementById('drawing').close(); app.home(); }
   }
-  for (const b of blocks.values()) for (const m of b.floors) {
-    const u = m.userData; u.l = u.l ?? 0; const goal = u.lift ? 1 : 0; if (u.l !== goal) { u.l += Math.sign(goal - u.l) * dt / 1.1; if (Math.abs(u.l - goal) < dt) u.l = goal; u.l = Math.min(1, Math.max(0, u.l)); }
-    m.position.y = u.y + u.l * u.l * 34; m.visible = !u.hide && u.l < 0.97;
-  }
+  updateCut(dt);
   for (const p of ['l', 'r']) padNow[p] += (pad[p] - padNow[p]) * Math.min(1, dt * 4);
   camera.setViewOffset(innerWidth, innerHeight, -(padNow.l - padNow.r) / 2, 0, innerWidth, innerHeight);
   life.outdoor = env.outdoor; life.setNight(env.night); site.lights.forEach((l) => { l.intensity = 60 * env.night; });

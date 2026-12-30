@@ -40,7 +40,6 @@ export function buildBlocks(scene, units) {
     const floors = [];
     for (let f = 1; f <= PROJECT.floors; f++) { const m = floorMesh(b, f); inner.add(m); floors.push(m); }
     const roof = roofMesh(); roof.position.y = PROJECT.floors * BLOCK.h; inner.add(roof); floors.push(roof);
-    floors.forEach((m) => { m.userData.y = m.position.y; });
     for (const u of units.filter((q) => q.block === b.id)) {
       const slot = SLOTS[u.slot], p = u.plan;
       const m = new T.Mesh(new T.BoxGeometry(p.w + 0.36, BLOCK.h - 0.1, p.d + 0.36), pickMat);
