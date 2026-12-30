@@ -19,7 +19,7 @@ T.ShaderChunk.lights_fragment_maps += `
   vec3 q = (wp + wn * 1.5 - ${v3(LO)}) / ${v3(HI.map((h, i) => h - LO[i]))}, e = smoothstep(vec3(0.), vec3(.04, .001, .08), q) * smoothstep(vec3(0.), vec3(.04, .12, .08), 1. - q); float inside = e.x * e.z * e.y;
   float vis = mix(.12, .62, wn.y * .5 + .5); vec3 lampE = vec3(0.);
   if (wp.x > roomR.x && wp.z > roomR.y && wp.x < roomR.z && wp.z < roomR.w && wp.y > roomY.x) vis = roomY.y;
-  else if (inside > 0.) { vec4 s = texture(skyV, q); vis = mix(vis, pow(clamp(s.x + 2.3 * dot(s.yzw, wn), .015, 1.), 1.35), inside); vec4 l = texture(lampV, q); float le = max(0., l.x + 1.6 * dot(l.yzw, wn)); lampE = vec3(7., 5., 3.) * le / (1. + .55 * le) * lightK.x * inside; }
+  else if (inside > 0.) { vec4 s = texture(skyV, q); vis = mix(vis, pow(clamp(s.x + 2.3 * dot(s.yzw, wn), .015, 1.), 1.35), inside); vec4 l = texture(lampV, q); float le = max(0., l.x + 1.6 * dot(l.yzw, wn)); lampE = vec3(7., 5., 3.) * le / (1. + .55 * le) * lightK.x * inside * mix(.22, 1., smoothstep(-47.5, -43.5, wp.z)); /* chiroq yo'lga qaragan, ortidagi binoga kam tushadi */ }
   // tunda ko'z qorong'iga o'rganadi: osmon va shahar shu'lasi asosiy uylar shaklini bildirib turadi, uzoqda so'nadi
   float nearH = smoothstep(46., 12., abs(wp.z)) * smoothstep(-190., -165., wp.x) * smoothstep(232., 208., wp.x);
   irradiance = irradiance * vis + lampE + vec3(.13, .155, .2) * min(vis, 1.) * nearH * lightK.x * lightK.x;

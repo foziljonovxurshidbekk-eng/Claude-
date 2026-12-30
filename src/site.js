@@ -48,7 +48,7 @@ export async function buildSite(scene) {
   };
   // barglar uch zichlikda: yaqinda maketdagidek qalin
   const inst = D.site.inst; buildRoad(scene); for (const [x, z, n, k] of roadTrees()) inst[`Daraxt${n}`].push([x - SHIFT, 0.1, z, x * 2.1, k]); for (const [x, z, a] of roadLamps()) inst.Chiroq.push([x - SHIFT, 0.13, z, a, 1.25]);
-  bakeLight([0, 1, 2, 3].flatMap((n) => inst[`Daraxt${n}`].map(([x, , z, , k]) => [x + SHIFT, z, 2.4 * k, 6.6 * k])), [...inst.Chiroq.map(([x, , z, a]) => [x + SHIFT + Math.cos(a) * 0.9, 4.2, z - Math.sin(a) * 0.9, z < -20 ? 100 : 80]), ...BLOCKS.flatMap((b) => [-20, -12, -4, 4, 12, 20].map((x) => [b.x + x, 2.4, -8.6, 9]))]);
+  bakeLight([0, 1, 2, 3].flatMap((n) => inst[`Daraxt${n}`].map(([x, , z, , k]) => [x + SHIFT, z, 2.4 * k, 6.6 * k])), [...inst.Chiroq.map(([x, , z, a]) => [x + SHIFT + Math.cos(a) * 0.9, 4.2, z - Math.sin(a) * 0.9, z < -20 ? 100 : 80]), ...BLOCKS.flatMap((b) => [-20, -12, -4, 4, 12, 20].map((x) => [b.x + x, 2.4, -8.6, 5]))]);
   const parts = (d) => Object.entries(d).map(([k, v]) => [flatGeo(geo(v)), NAMES[k]]);
   const tree = (n, steps) => plant(D.daraxt, n, steps), town = await buildTown(scene, tree('Daraxt1', [[76, 6.2]])[0]); // atrofdagi real mahalla
   for (const n of [0, 1, 2, 3]) place(inst[`Daraxt${n}`], tree(`Daraxt${n}`, [[1, 1.05], [2, 1.35], [6, 2.1], [20, 3.5]]), { at: [22, 52, 115] });
