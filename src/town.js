@@ -12,7 +12,7 @@ const facade = (lit) => { rs = 5; return canvasTex(512, (g, s) => { g.fillStyle 
 const wall = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map: facade(false), emissive: '#ffffff', emissiveMap: facade(true), emissiveIntensity: 0 });
 patch(wall, `{ float s=nf(vec2(vW.x+vW.z,vW.y*.35)*.9); diffuseColor.rgb*=mix(.62,1.,smoothstep(0.,1.1,vW.y+s*.5-.15))*(.8+.3*s)*(.9+.2*nf(vW.xz*.05)); }`); // devor etagi va yomg'ir izlari
 const roof = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: T.DoubleSide }), over = { polygonOffset: true, polygonOffsetFactor: -1 };
-const yard = ground(0.55, ['.96', '.98', '.92'], { ...over, polygonOffsetUnits: -8 }), road = M.asphalt.clone(), rail = new T.MeshStandardMaterial({ color: '#6f675f', roughness: 1, ...over, polygonOffsetUnits: -12 });
+const yard = ground(0.42, ['.96', '.98', '.92'], { ...over, polygonOffsetUnits: -8 }), road = M.asphalt.clone(), rail = new T.MeshStandardMaterial({ color: '#6f675f', roughness: 1, ...over, polygonOffsetUnits: -12 });
 Object.assign(road, over, { polygonOffsetUnits: -16 });
 export const townMats = [roof, road];
 

@@ -28,7 +28,7 @@ const leafMat = (name, color) => {
   patch(m, `{ vec2 q=fwidth(vMapUv)*512.; diffuseColor.a*=1.+max(0.,log2(max(q.x,q.y)))*.32; float v=nn(vW.xz*.11+4.)+.35*nn(vW.xz*1.3); diffuseColor.rgb*=mix(vec3(.92,.96,.78),vec3(1.18,1.1,.88),v/1.35); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.93),snowU*smoothstep(.25,.7,nn(vW.xz*3.+vW.y*2.))*.85); }`);
   return m;
 };
-export const leafMats = [leafMat('barg_ash', '#ffffff'), leafMat('barg_oak', '#f4f4ee'), leafMat('barg_terak', '#e8eee0'), leafMat('barg_ash', '#c9d2bd')];
+export const leafMats = [leafMat('barg_ash', '#c2f5b4'), leafMat('barg_oak', '#bdf0b0'), leafMat('barg_terak', '#b4e8ac'), leafMat('barg_ash', '#a6d69c')];
 const OF = { Daraxt0: 0, Daraxt1: 1, Daraxt2: 0, Daraxt3: 1, Terak: 2, Buta: 3 };
 const bt = load('postloq-c', { colorSpace: T.SRGBColorSpace, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping }); bt.repeat.set(1.6, 0.7);
 export const bark = new T.MeshStandardMaterial({ map: bt, roughness: 1 });
@@ -60,8 +60,8 @@ const rep = (n) => load(n, { colorSpace: T.SRGBColorSpace, wrapS: T.RepeatWrappi
 /** soil: tuproq ulushi (0..1), tint: umumiy rang. */
 export const ground = (soil, tint, o = {}) => patch(new T.MeshStandardMaterial({ color: '#ffffff', roughness: 1, envMapIntensity: 0.6, ...o }), `{
   vec2 p=vW.xz, r=mat2(.83,.56,-.56,.83)*p; float far=smoothstep(40.,260.,length(vViewPosition));
-  vec3 g=mix(texture2D(ot,p/3.1).rgb,texture2D(ot,r/11.7).rgb,.35+.4*far)*vec3(1.75,1.62,1.5), d=mix(texture2D(tuproq,p/4.3).rgb,texture2D(tuproq,r/17.).rgb,.4)*vec3(3.1,4.05,3.8);
+  vec3 g=mix(texture2D(ot,p/3.1).rgb,texture2D(ot,r/11.7).rgb,.35+.4*far)*vec3(1.2,1.92,1.36), d=mix(texture2D(tuproq,p/4.3).rgb,texture2D(tuproq,r/17.).rgb,.4)*vec3(3.1,4.05,3.8);
   float a=nf(p*.021), b=nf(p*.13+20.), k=smoothstep(.0,.16,a*.62+b*.38-(1.-${soil.toFixed(3)})*.78);
-  g=mix(g,g*vec3(1.3,1.12,.72),smoothstep(.42,.7,nf(p*.045+50.)));            // qurigan o't
+  g=mix(g,g*vec3(1.16,1.05,.88),smoothstep(.42,.7,nf(p*.045+50.)));            // qurigan o't
   vec3 c=mix(g,d,k)*(.8+.42*nf(p*.0075+7.))*vec3(${tint.join(',')});
   diffuseColor.rgb*=mix(c,vec3(.84,.87,.91),snowU*.94); }`, { ot, tuproq }, 'uniform sampler2D ot,tuproq;');

@@ -9,7 +9,7 @@ import { townMats } from './town.js';
 
 export const TIMES = {
   morning: { label: 'Tong', az: 100, el: 17, sun: '#ffd2a0', i: 5, top: '#3f74b0', hor: '#dcbd98', amb: 0.5, night: 0, exp: 1.12 },
-  day: { label: 'Kun', az: 146, el: 44, sun: '#ffeccf', i: 6.2, top: '#1f5a9e', hor: '#a9c4da', amb: 0.62, night: 0, exp: 1 },
+  day: { label: 'Kun', az: 146, el: 44, sun: '#fff5e6', i: 6.2, top: '#1f5a9e', hor: '#a9c4da', amb: 0.62, night: 0, exp: 1 },
   evening: { label: 'Oqshom', az: 240, el: 15, sun: '#ffcda3', i: 4.6, top: '#2f4478', hor: '#bd9478', amb: 0.4, night: 0.5, exp: 1.6 },
   night: { label: 'Tun', az: 210, el: 42, sun: '#9db8e8', i: 0.02, top: '#03060e', hor: '#0a101c', amb: 0.35, night: 1, exp: 1.6 },
 };

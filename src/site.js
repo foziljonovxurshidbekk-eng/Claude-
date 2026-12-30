@@ -12,7 +12,7 @@ import { SHIFT, parkedCars, extraLines } from './parking.js';
 const S = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.85, ...o });
 export const lampMat = S('#fff4dc', { emissive: '#ffd79a', emissiveIntensity: 0 });
 export { leafMats };
-const field = ground(0.3, ['.76', '.92', '.74']), water = S('#3f5148', { roughness: 0.08, metalness: 0.1, envMapIntensity: 1 });
+const field = ground(0.16, ['.86', '.96', '.84']), water = S('#2b5262', { roughness: 0.08, metalness: 0.1, envMapIntensity: 1 });
 export const cityLit = field;
 const wt = { value: 0 };
 water.onBeforeCompile = (sh) => {
