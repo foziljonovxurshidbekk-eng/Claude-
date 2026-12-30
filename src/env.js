@@ -4,26 +4,27 @@ import { M, setRoomNight } from './kit.js';
 import { lampShade } from './furniture.js';
 import { lampMat } from './site.js';
 import { snowU } from './nature.js';
-import { setLamps } from './light.js';
+import { setLamps, setHaze } from './light.js';
 import { townMats } from './town.js';
 
 export const TIMES = {
-  morning: { label: 'Tong', az: 100, el: 17, sun: '#ffd2a0', i: 4.4, top: '#4a7db5', hor: '#e6cdb0', amb: 0.95, night: 0, exp: 1.12 },
-  day: { label: 'Kun', az: 146, el: 44, sun: '#fff5e6', i: 5.4, top: '#2f68a8', hor: '#b9cfe0', amb: 0.8, night: 0, exp: 1 },
-  evening: { label: 'Oqshom', az: 240, el: 15, sun: '#ffcda3', i: 3.8, top: '#43568c', hor: '#dcae8c', amb: 0.9, night: 0.5, exp: 1.6 },
-  night: { label: 'Tun', az: 210, el: 42, sun: '#9db8e8', i: 0.24, top: '#0b1324', hor: '#2a3750', amb: 1.6, night: 1, exp: 1.6 },
+  morning: { label: 'Tong', az: 100, el: 17, sun: '#ffd2a0', i: 5, top: '#3f74b0', hor: '#dcbd98', amb: 0.5, night: 0, exp: 1.12 },
+  day: { label: 'Kun', az: 146, el: 44, sun: '#ffeccf', i: 6.2, top: '#1f5a9e', hor: '#a9c4da', amb: 0.62, night: 0, exp: 1 },
+  evening: { label: 'Oqshom', az: 240, el: 15, sun: '#ffcda3', i: 4.6, top: '#2f4478', hor: '#bd9478', amb: 0.4, night: 0.5, exp: 1.6 },
+  night: { label: 'Tun', az: 210, el: 42, sun: '#9db8e8', i: 0.02, top: '#03060e', hor: '#0a101c', amb: 0.35, night: 1, exp: 1.6 },
 };
 export const WEATHER = {
-  clear: { label: 'Ochiq', cloud: 0.32, dim: 1, fog: 0.00058, grey: 0, rain: 0, snow: 0 },
-  cloudy: { label: 'Bulutli', cloud: 0.8, dim: 0.08, fog: 0.002, grey: 0.6, rain: 0, snow: 0 },
-  rain: { label: "Yomg'ir", cloud: 1, dim: 0.02, fog: 0.003, grey: 0.85, rain: 1, snow: 0 },
-  snow: { label: 'Qor', cloud: 0.85, dim: 0.08, fog: 0.0022, grey: 0.6, rain: 0, snow: 1 },
+  clear: { label: 'Ochiq', cloud: 0.32, dim: 1, fog: 0.0004, grey: 0, rain: 0, snow: 0 },
+  cloudy: { label: 'Bulutli', cloud: 0.8, dim: 0.08, fog: 0.0014, grey: 0.6, rain: 0, snow: 0 },
+  rain: { label: "Yomg'ir", cloud: 1, dim: 0.02, fog: 0.0024, grey: 0.85, rain: 1, snow: 0 },
+  snow: { label: 'Qor', cloud: 0.85, dim: 0.08, fog: 0.0018, grey: 0.6, rain: 0, snow: 1 },
 };
 const C = (h) => new T.Color(h);
 const mix = (a, b, k) => a + (b - a) * k;
 
 export function buildEnv(scene, renderer) {
   const sun = new T.DirectionalLight('#fff', 3); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
+  const wide = sun.clone(); wide.shadow.autoUpdate = false; wide.intensity = 0; wide.shadow.normalBias = 0.12; Object.assign(wide.shadow.camera, { left: -440, right: 440, top: 440, bottom: -440, near: 1, far: 1500 }); wide.target.position.set(20, 0, 0); scene.add(wide, wide.target); // butun hudud soyasi: faqat quyosh siljiganda hisoblanadi
   scene.fog = new T.FogExp2('#cfe2ee', 0.0015);
   const uni = { top: { value: C('#3b7dc2') }, hor: { value: C('#cfe2ee') }, sunC: { value: C('#fff') }, dir: { value: new T.Vector3(0, 1, 0) }, cloud: { value: 0.3 }, night: { value: 0 }, t: { value: 0 } };
   const dome = new T.Mesh(new T.SphereGeometry(2300, 48, 24), new T.ShaderMaterial({
@@ -36,7 +37,7 @@ export function buildEnv(scene, renderer) {
       void main(){ vec3 d=normalize(v); float y=max(d.y,0.); vec3 c=mix(hor,top,pow(y,.55));
         float s=max(dot(d,dir),0.); c+=sunC*(pow(s,900.)*(night>.9?1.2:4.)+pow(s,24.)*.22*(1.-cloud*.8));
         vec2 p=d.xz/(d.y+.12)*1.4+t*.006; float f=smoothstep(1.02-cloud*.72,1.12-cloud*.45,fbm(p)*1.35)*smoothstep(.0,.14,d.y);
-        vec3 cc=mix(hor*1.08,mix(vec3(1.),hor,.45)*mix(1.,.16,night),.55); c=mix(c,cc*(1.-.25*cloud*fbm(p+3.)),f*.88);
+        vec3 cc=mix(hor*1.08,mix(vec3(1.),hor,.45)*mix(1.,.03,night),.55); c=mix(c,cc*(1.-.25*cloud*fbm(p+3.)),f*.88);
         if(night>.5&&d.y>.05){ vec2 g=floor(d.xz/(d.y+.4)*230.); c+=step(.9975,h(g))*(night-.5)*1.4*(1.-f); }
         gl_FragColor=vec4(c,1.); 
         #include <tonemapping_fragment>
@@ -69,7 +70,7 @@ export function buildEnv(scene, renderer) {
 
   const calc = (time, wx) => {
     const a = TIMES[time], w = WEATHER[wx], g = C(time === 'night' ? '#1a2130' : time === 'evening' ? '#8d8a90' : '#aab4bb');
-    return { az: a.az, el: a.el, i: a.i * w.dim, amb: a.amb * (1 + (a.night > 0.9 ? 0.4 : 1.5) * w.grey), night: Math.max(a.night, w.rain * 0.3), dark: a.night, exp: a.exp, cloud: w.cloud, fog: w.fog, rain: w.rain, snow: w.snow, sun: C(a.sun), top: C(a.top).lerp(g, w.grey), hor: C(a.hor).lerp(g.clone().multiplyScalar(1.12), w.grey) };
+    return { az: a.az, el: a.el, i: a.i * w.dim, amb: a.amb * (1 + (a.night > 0.9 ? 0.4 : 3.6) * w.grey), night: Math.max(a.night, w.rain * 0.3), dark: a.night, exp: a.exp, cloud: w.cloud, fog: w.fog, rain: w.rain, snow: w.snow, sun: C(a.sun), top: C(a.top).lerp(g, w.grey), hor: C(a.hor).lerp(g.clone().multiplyScalar(1.12), w.grey) };
   };
   let time = 'day', wx = 'clear', cur = calc(time, wx), from = cur, k = 1, night = 0, clock = 0, frame = 0;
   const focus = { c: new T.Vector3(), r: 95 }, goal = { c: new T.Vector3(), r: 95 };
@@ -77,13 +78,13 @@ export function buildEnv(scene, renderer) {
   function apply() {
     const az = T.MathUtils.degToRad(cur.az), el = T.MathUtils.degToRad(cur.el); uni.dir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
     sun.color.copy(cur.sun); sun.intensity = cur.i; scene.environmentIntensity = cur.amb; // to'ldiruvchi chiroq yo'q: faqat quyosh va osmon
-    uni.top.value.copy(cur.top); uni.hor.value.copy(cur.hor); uni.sunC.value.copy(cur.sun).multiplyScalar(Math.min(1, cur.i / 3)); uni.cloud.value = cur.cloud; uni.night.value = cur.dark;
+    uni.top.value.copy(cur.top); uni.hor.value.copy(cur.hor); uni.sunC.value.copy(cur.sun).multiplyScalar(Math.min(1, cur.i / 3)); setHaze(uni.dir.value, C('#000').copy(cur.sun).multiplyScalar(cur.dark > 0.9 ? 0 : 0.045 * cur.i)); uni.cloud.value = cur.cloud; uni.night.value = cur.dark;
     scene.fog.color.copy(cur.hor); scene.fog.density = cur.fog; renderer.toneMappingExposure = cur.exp; night = cur.night;
     setRoomNight(Math.max(0.06, night)); lampShade.emissiveIntensity = 2.2 * night; lampMat.emissiveIntensity = 6 * night; setLamps(night);
     for (const q of snowy) q.m.color.copy(q.c).lerp(white, q.k * cur.snow).multiplyScalar(q.m === M.paving || q.m === M.asphalt ? 1 - 0.3 * cur.rain : 1);
     snowU.value = cur.snow; townMats[0].vertexColors !== cur.snow <= 0.5 && ((townMats[0].vertexColors = cur.snow <= 0.5), (townMats[0].needsUpdate = true));
     M.asphalt.roughness = 0.95 - 0.6 * cur.rain; M.paving.roughness = 0.85 - 0.5 * cur.rain;
-    ground.material.color.copy(cur.sun).multiplyScalar(0.2 * (cur.i * Math.sin(el)) / Math.PI).add(C('#000').copy(cur.hor).multiplyScalar(0.1));
+    ground.material.color.copy(cur.sun).multiplyScalar(0.14 * (cur.i * Math.sin(el)) / Math.PI).add(C('#000').copy(cur.hor).multiplyScalar(0.1));
   }
   function bake() { dome2.material = dome.material; const old = rt; const tm = renderer.toneMapping, sc = uni.sunC.value.clone(); const top = uni.top.value.clone(); uni.sunC.value.setScalar(0); uni.top.value.lerp(C('#000').setScalar(top.r * 0.3 + top.g * 0.5 + top.b * 0.2), cur.dark > 0.9 ? 0.2 : 0.5); /* quyosh nuri faqat soya tashlaydigan manbadan keladi */ renderer.toneMapping = T.NoToneMapping; rt = pm.fromScene(envScene, 0, 1, 3000); renderer.toneMapping = tm; uni.sunC.value.copy(sc); uni.top.value.copy(top); scene.environment = rt.texture;  old?.dispose(); }
   apply(); bake();
@@ -98,10 +99,10 @@ export function buildEnv(scene, renderer) {
       if (k < 1) {
         k = Math.min(1, k + dt / 1.8); const e = k * k * (3 - 2 * k), to = calc(time, wx), n = {};
         for (const p in to) n[p] = to[p].isColor ? from[p].clone().lerp(to[p], e) : mix(from[p], to[p], e); cur = n; apply();
-        if (k === 1 || ++frame % 12 === 0) bake();
+        if (k === 1 || ++frame % 12 === 0) { bake(); wide.shadow.needsUpdate = true; }
       }
       if (focus.r !== goal.r || !focus.c.equals(goal.c)) { focus.r = goal.r; focus.c.copy(goal.c); const s = sun.shadow.camera; s.left = s.bottom = -focus.r; s.right = s.top = focus.r; s.near = 1; s.far = 700; s.updateProjectionMatrix(); }
-      sun.target.position.copy(focus.c); sun.position.copy(uni.dir.value).multiplyScalar(330).add(focus.c);
+      sun.target.position.copy(focus.c); sun.position.copy(uni.dir.value).multiplyScalar(330).add(focus.c); wide.position.copy(uni.dir.value).multiplyScalar(750).add(wide.target.position); if (clock < 0.5) wide.shadow.needsUpdate = true;
       for (const [m, v] of [[rain, cur.rain], [snow, cur.snow]]) { const u = m.material.uniforms, q = precip ? v : 0; u.op.value += (q - u.op.value) * Math.min(1, dt * 3); u.t.value = clock; u.c.value.copy(cam.position); m.visible = u.op.value > 0.02; }
     },
   };

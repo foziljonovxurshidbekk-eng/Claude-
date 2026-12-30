@@ -19,7 +19,7 @@ const canvas = document.getElementById('scene');
 const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 // Rang uslubi maketdagi (Blender) bilan bir xil: AgX, o'rtacha yuqori kontrast
 T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
-  vec3 g = pow(max(AgXToneMapping(color), 0.), vec3(1. / 2.2)); g = mix(vec3(dot(g, vec3(.2126, .7152, .0722))), g, 1.06); g = clamp((g - .46) * 1.2 + .47, 0., 1.); return pow(g, vec3(2.2)); }`);
+  vec3 g = pow(max(AgXToneMapping(color), 0.), vec3(1. / 2.2)); g = mix(vec3(dot(g, vec3(.2126, .7152, .0722))), g, 1.24); g = mix(.45 * pow(max(g, 0.) / .46, vec3(1.5)), clamp((g - .46) * 1.34 + .45, 0., 1.), step(.46, g)); return pow(g, vec3(2.2)); }`);
 renderer.toneMapping = T.CustomToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = T.PCFShadowMap;
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(38, 1, 0.5, 3000);
 const controls = new OrbitControls(camera, canvas);
@@ -216,7 +216,7 @@ function step(dt) {
   }
   updateCut(dt);
   const dk = dockW(); if (Math.abs(dk - dockNow) > 0.3) { dockNow += (dk - dockNow) * Math.min(1, dt * 5); shift(); }
-  life.outdoor = env.outdoor; life.camera = camera; life.shown = !!holder?.visible; life.setNight(env.night); setShellNight(env.night); site.update(dt, camera, env.night, env.horizon);
+  life.outdoor = env.outdoor; life.camera = camera; life.shown = !!holder?.visible; life.setNight(env.night); setShellNight(env.night); post.setNight(env.night); site.update(dt, camera, env.night, env.horizon);
   life.update(dt); env.update(dt, camera, state.view === 'site' || state.view === 'block');
   camera.updateMatrixWorld(); drawLabels(dt); if (tick++ % 3 === 0 || fly) renderer.shadowMap.needsUpdate = true; // harakatsiz paytda soya har 3-kadrda yangilanadi
   post.render(state.view === 'unit' || state.view === 'floor');
