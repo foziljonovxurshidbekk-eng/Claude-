@@ -1,5 +1,6 @@
 // HUDUD: Blender maketidan (tools/export_maket.py) — yo'l, kanal, maydonchalar, avtoturargoh, daraxtlar, mashinalar
 import * as T from 'three';
+import { watch } from './vision.js';
 import { M, canvasTex } from './kit.js';
 import { baked, flat, geo, faceted, load } from './tex.js';
 import { buildTown } from './town.js';
@@ -53,7 +54,7 @@ export async function buildSite(scene) {
   const o = new T.Object3D();
   const place = (list, ps) => {
     const cells = new Map(); for (const q of list) { const k = `${Math.floor(q[0] / 40)},${Math.floor(q[2] / 40)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(q); }
-    for (const c of cells.values()) for (const [g, mat] of ps) { const m = new T.InstancedMesh(g, mat, c.length); c.forEach(([x, y, z, a, k], i) => { o.position.set(x, y, z); o.rotation.set(0, a, 0); o.scale.setScalar(k); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; root.add(m); }
+    for (const c of cells.values()) for (const [g, mat] of ps) { const m = new T.InstancedMesh(g, mat, c.length); c.forEach(([x, y, z, a, k], i) => { o.position.set(x, y, z); o.rotation.set(0, a, 0); o.scale.setScalar(k); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; watch(m); root.add(m); }
   };
   const inst = D.site.inst; buildRoad(scene); for (const [x, z, n, k] of roadTrees()) inst[`Daraxt${n}`].push([x - SHIFT, 0.1, z, x * 2.1, k]); for (const [x, z, a] of roadLamps()) inst.Chiroq.push([x - SHIFT, 0.13, z, a, 1.25]);
   bakeLight([0, 1, 2, 3].flatMap((n) => inst[`Daraxt${n}`].map(([x, , z, , k]) => [x + SHIFT, z, 2.4 * k, 6.6 * k])), [...inst.Chiroq.map(([x, , z, a]) => [x + SHIFT + Math.cos(a) * 0.9, 4.2, z - Math.sin(a) * 0.9, z < -20 ? 100 : 80]), ...BLOCKS.flatMap((b) => [-20, -12, -4, 4, 12, 20].map((x) => [b.x + x, 2.4, -8.6, 5]))]);

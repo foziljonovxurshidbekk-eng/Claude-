@@ -7,6 +7,7 @@ import { loadUnits, STATUS } from './data.js';
 import { buildBlocks, setShellNight } from './building.js';
 import { interior, coreInterior, CORE_LAMPS, dimMat } from './interior.js';
 import { buildSite } from './site.js';
+import { vision } from './vision.js';
 import { buildPost } from './post.js';
 import { buildLife } from './life.js';
 import { buildEnv } from './env.js';
@@ -57,8 +58,9 @@ function flyTo(target, radius, phi, theta, dur = 2.4) {
   controls.enabled = false; controls.autoRotate = false;
 }
 const rad = T.MathUtils.degToRad;
-const shift = () => camera.setViewOffset(innerWidth, innerHeight, dockNow / 2, STRIP / 2, innerWidth, innerHeight);
-function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, res)); renderer.setSize(innerWidth, innerHeight, false); post.resize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; shift(); }
+const shift = () => camera.setViewOffset(innerWidth, innerHeight, dockNow / 2, STRIP / 2, viewW, innerHeight);
+let viewW = innerWidth; // ma'lumot ustuni ostidagi joy chizilmaydi
+function resize() { viewW = Math.round(innerWidth - (dockNow === dockW() ? dockNow : 0)); renderer.setPixelRatio(Math.min(devicePixelRatio, res)); renderer.setSize(viewW, innerHeight, false); canvas.style.width = `${viewW}px`; post.resize(viewW, innerHeight); camera.aspect = innerWidth / innerHeight; shift(); }
 // Xonadon atrofida yozuvlar uchun, pastda esa qator uchun joy qoldiriladi
 const STRIP = 56; // sahna shu balandlikning yarmicha tepaga suriladi
 const DOCK = 392; let dockNow = 0; // ma'lumot ustuni ochilsa sahna chapga suriladi
@@ -107,6 +109,7 @@ function updateCut(dt) {
   // ichki ko'rinish tekislik shu qavatga yetganda ochiladi (yuqoridan ham, pastdan ham)
   if (holder) { const y = blocks.get(state.block).cut.y - holder.position.y; holder.visible = y < 2.75 && y > -0.03; }
 }
+vision.setup(blocks);
 let holder = null;
 let pending = null;
 function go(view, { block = null, floor = null, unit = null } = {}) {
@@ -162,7 +165,7 @@ const ui = mountUI(app);
 
 // --- sichqoncha va sensor
 const ray = new T.Raycaster(), ptr = new T.Vector2(); let down = null;
-function hit(e) { ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera); const h = ray.intersectObjects(pickers.filter((m) => { const u = m.userData.unit; return !((state.view === 'floor' || state.view === 'unit') && (u.block !== state.block || u.floor !== state.floor)); }))[0]; return h?.object.userData.unit ?? null; }
+function hit(e) { ptr.set((e.clientX / viewW) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera); const h = ray.intersectObjects(pickers.filter((m) => { const u = m.userData.unit; return !((state.view === 'floor' || state.view === 'unit') && (u.block !== state.block || u.floor !== state.floor)); }))[0]; return h?.object.userData.unit ?? null; }
 canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, woke: ui.wasQuiet() && e.pointerType !== 'mouse' }; ui.closeSky(); });
 canvas.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse' || e.buttons || fly || state.view === 'unit') return;
@@ -176,7 +179,7 @@ addEventListener('resize', resize);
 
 // --- kadr
 const m3 = new T.Vector3();
-const project = (v, o) => { m3.copy(v); o.localToWorld(m3); m3.project(camera); return { x: ((m3.x + 1) / 2) * innerWidth, y: ((1 - m3.y) / 2) * innerHeight }; };
+const project = (v, o) => { m3.copy(v); o.localToWorld(m3); m3.project(camera); return { x: ((m3.x + 1) / 2) * viewW, y: ((1 - m3.y) / 2) * innerHeight }; };
 /** Nomlar xonaning ustida emas, planirovkadan tashqarida turadi va chiziq bilan xonaga ulanadi. */
 function drawLabels(dt) {
   const off = (fly && fly.dur > 1 && fly.t / fly.dur < 0.8) || (holder && !holder.visible), leads = [];
@@ -218,8 +221,8 @@ function step(dt) {
     if (idle > IDLE * 2 && state.view !== 'site') { document.getElementById('drawing').close(); app.home(); }
   }
   updateCut(dt);
-  const dk = dockW(); if (Math.abs(dk - dockNow) > 0.3) { dockNow += (dk - dockNow) * Math.min(1, dt * 5); shift(); }
-  life.outdoor = env.outdoor; life.camera = camera; life.shown = !!holder?.visible; life.setNight(env.night); setShellNight(env.night); post.setNight(env.night); site.update(dt, camera, env.night, env.horizon);
+  const dk = dockW(); if (dk !== dockNow) { if (viewW < innerWidth) resize(); dockNow += (dk - dockNow) * Math.min(1, dt * 5); if (Math.abs(dk - dockNow) <= 0.3) { dockNow = dk; resize(); } else shift(); }
+  vision.update(camera); life.outdoor = env.outdoor; life.camera = camera; life.shown = !!holder?.visible; life.setNight(env.night); setShellNight(env.night); post.setNight(env.night); site.update(dt, camera, env.night, env.horizon);
   life.update(dt); env.update(dt, camera, state.view === 'site' || state.view === 'block');
   camera.updateMatrixWorld(); drawLabels(dt);
   post.render(state.view === 'unit' || state.view === 'floor');
@@ -229,4 +232,4 @@ let manual = false;
 let drawn = 0; // 120 Hz ekranda ham 60 kadr: tasvirga ta'sir qilmaydi, ish ikki baravar kam
 renderer.setAnimationLoop((t) => { if (t - drawn < 10.5) return; drawn = t; timer.update(t); if (manual) return; const dt = timer.getDelta(); step(Math.min(0.05, dt));
   slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 1); if (slow > 90 && res > 1 && devicePixelRatio > 1) { res = res > 1.5 ? 1.5 : 1; slow = 0; resize(); } else if (slow > 150 && !post.noRays) { post.noRays = true; slow = 0; } else if (slow > 150 && post.on) { post.on = false; slow = 0; } else if (slow > 150 && site.detail > 0.4) { site.detail *= 0.7; slow = 0; } }); // sekin videokartada aniqlik o'zi pasayadi
-if (import.meta.env.DEV) window.__app = { get life() { return life; }, site, scene, post, env, app, renderer, camera, step(sec) { manual = true; const n = Math.ceil(sec / 0.05), r = renderer.render; renderer.render = (q, c) => { if (q !== scene) r.call(renderer, q, c); }; /* osmon yorug'ligi baribir hisoblanadi */ for (let i = 0; i < n - 1; i++) step(0.05); renderer.render = r; step(0.05); idle = 0; } };
+if (import.meta.env.DEV) window.__app = { vision, get life() { return life; }, site, scene, post, env, app, renderer, camera, step(sec) { manual = true; const n = Math.ceil(sec / 0.05), r = renderer.render; renderer.render = (q, c) => { if (q !== scene) r.call(renderer, q, c); }; /* osmon yorug'ligi baribir hisoblanadi */ for (let i = 0; i < n - 1; i++) step(0.05); renderer.render = r; step(0.05); idle = 0; } };

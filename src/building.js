@@ -1,5 +1,6 @@
 // UY: tashqi ko'rinish to'liq Blender maketining o'zi (src/maket/bino.json): fasad, tom, do'konlar, brendlar. tools/moslash.py uni chizma o'lchamiga va 5 qavatga keltiradi.
 import * as T from 'three';
+import { splitSides } from './vision.js';
 import { HOUSE, floorY, floorH } from './plans.js';
 import { BLOCKS } from './data.js';
 import { baked, flat, load, geo, faceted } from './tex.js';
@@ -74,7 +75,7 @@ const HALF = [[6, 0, 3.8, 1.2], [15, 0, 3.8, 1.2], [2.95, 15.2, 6.85, 1.2], [15,
 const CAP = [[0, 1.2, W, 14], ...HALF, ...HALF.map(([x, z, w, d]) => [W - x - w, z, w, d])];
 
 export function buildBlocks(scene, units) {
-  const blocks = new Map(), pickers = [], pickMat = new T.MeshBasicMaterial(), proto = shell(), capMat = baked('kanal_beton', 6, { color: '#d6d8da' });
+  const blocks = new Map(), pickers = [], pickMat = new T.MeshBasicMaterial(), proto = shell(); splitSides(proto); const capMat = baked('kanal_beton', 6, { color: '#d6d8da' });
   for (const b of BLOCKS) {
     const body = proto.clone(); body.position.set(b.x, 0, b.z); scene.add(body);
     const cap = new T.Group(); for (const [x, z, w, d] of CAP) { const m = new T.Mesh(faceted(new T.BoxGeometry(w, 0.16, d)), capMat); m.position.set(x + w / 2, -0.09, z + d / 2); m.receiveShadow = true; cap.add(m); } cap.visible = false;

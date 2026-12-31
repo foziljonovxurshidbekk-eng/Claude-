@@ -1,9 +1,10 @@
 // ODAMLAR: Microsoft Rocketbox modellari (MIT). Skelet harakati oldindan hisoblangan, uni videokarta bajaradi.
 import * as T from 'three';
+import { sees } from './vision.js';
 import { roomLit } from './kit.js';
 const files = import.meta.glob('./odam/*.json', { import: 'default' }), urls = import.meta.glob('./odam/*.webp', { eager: true, query: '?url', import: 'default' });
 export const ADULTS = ['Male_Adult_02', 'Female_Adult_09', 'Male_Adult_08', 'Female_Adult_06', 'Male_Adult_14', 'Female_Adult_14', 'Male_Adult_07', 'Female_Adult_05'], KIDS = ['Male_Child_01', 'Female_Child_02', 'Female_Child_01'];
-const NAMES = [...ADULTS, ...KIDS], BONES = 22, MAX = 24, FAR = 150;
+const NAMES = [...ADULTS, ...KIDS], BONES = 22, MAX = 24, FAR = 260;
 const bytes = (s) => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return a.buffer; };
 const HEAD = `#include <common>
   attribute vec4 bi, bw; attribute vec3 an; uniform sampler2D pose;
@@ -21,7 +22,7 @@ function skinned(mat, pose) {
 
 /** people: [{ who, clip: 'walk'|'idle', phase, x, y, z, a, k, on }] */
 export async function buildCrowd(scene, people) {
-  const loader = new T.TextureLoader(), o = new T.Object3D(), fr = new T.Frustum(), pm = new T.Matrix4(), ball = new T.Sphere(), v = new T.Vector3();
+  const loader = new T.TextureLoader(), o = new T.Object3D();
   const models = await Promise.all(NAMES.map(async (name) => {
     const d = await files[`./odam/${name}.json`](), W = BONES * 3, rows = d.anim.walk.n + d.anim.idle.n, m = new Float32Array(W * 4 * rows); m.set(new Float32Array(bytes(d.anim.walk.m))); m.set(new Float32Array(bytes(d.anim.idle.m)), d.anim.walk.n * W * 4);
     const pose = new T.DataTexture(m, W, rows, T.RGBAFormat, T.FloatType); pose.needsUpdate = true;
@@ -39,10 +40,9 @@ export async function buildCrowd(scene, people) {
     /** qadam: s metr yurilganda oyoq shunga yarasha siljiydi, sirpanmaydi */
     stride: (who) => models[NAMES.indexOf(who)].stride,
     update(cam) {
-      if (cam) { cam.updateMatrixWorld(); fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }
-      const cnt = models.map(() => 0), seen = models.map(() => 0); for (const p of people) p.inView = !cam || fr.intersectsSphere(ball.set(v.set(p.x, p.y + 0.9, p.z), 1.3));
+      const cnt = models.map(() => 0), seen = models.map(() => 0); for (const p of people) p.inView = !cam || sees(p.x, p.y + 0.9, p.z, 1.3);
       for (const first of [true, false]) for (const p of people) { // avval kadrdagilar, keyin faqat soyasi kerak bo'lganlar
-        if (p.inView !== first || !p.on || (cam && Math.hypot(cam.position.x - p.x, cam.position.y - p.y, cam.position.z - p.z) > FAR)) continue; if (cam && !fr.intersectsSphere(ball.set(v.set(p.x, p.y + 1, p.z), 6))) continue; // soyasi kadrga tushishi mumkin: 6 m zaxira
+        if (p.inView !== first || !p.on || (cam && Math.hypot(cam.position.x - p.x, cam.position.y - p.y, cam.position.z - p.z) > FAR)) continue; 
         const i = (p.i ??= NAMES.indexOf(p.who)), m = models[i], n = cnt[i]; if (n >= MAX) continue; cnt[i]++; if (first) seen[i]++;
         o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.a, 0); o.scale.setScalar(p.k ?? 1); o.updateMatrix(); m.mx.array.set(o.matrix.elements, n * 16);
         const w = p.clip === 'walk', A = m.d.anim, ph = w ? ((p.phase % 1) + 1) % 1 : Math.abs((p.phase % 2) - 1) * 0.97; m.an.setXYZ(n, w ? 0 : A.walk.n, w ? A.walk.n : A.idle.n, ph);

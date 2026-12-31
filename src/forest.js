@@ -1,6 +1,7 @@
 // O'RMON: har daraxtning to'rt nusxasi bor. Yaqinda to'liq, uzoqlashgan sari soddaroq, eng uzoqda daraxt surati tushirilgan bitta qog'oz (2 ta uchburchak).
 // Har kadrda faqat kameraga tushgan daraxtlar chiziladi; nusxalar bir-biriga nuqtama-nuqta, sezdirmay almashadi.
 import * as T from 'three';
+import { sees, vision } from './vision.js';
 import { plant, leafMat, LEAF, OF, leafTex, bark, bt, snowU, NOISE } from './nature.js';
 import { sunDir } from './light.js';
 
@@ -67,7 +68,7 @@ export function buildForest(scene, D) {
     paper = new T.Mesh(g, m); paper.frustumCulled = false; paper.receiveShadow = true; paper.name = "qog'oz"; root.add(paper);
   }
 
-  const o = new T.Object3D(), fr = new T.Frustum(), pm = new T.Matrix4(), ball = new T.Sphere(), last = new Float32Array(17);
+  const o = new T.Object3D(); let last = '';
   return {
     /** list: [x, y, z, burilish, o'lcham] dunyo koordinatasida. far: mahalla daraxti, soyasi yengilroq. */
     add(kind, list, far = false) { const k = kinds[KIND.indexOf(kind)]; for (const [x, y, z, a, s] of list) { o.position.set(x, y, z); o.rotation.set(0, a, 0); o.scale.setScalar(s); o.updateMatrix(); const t = { m: o.matrix.toArray(), x, y: y + (k.h / 2) * s, z, r: Math.hypot(k.h / 2, k.w) * s, s, id: Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1, far }; k.list.push(t); } },
@@ -85,15 +86,14 @@ export function buildForest(scene, D) {
     snap, get ready() { return ready; }, stats: { yaqin: 0, "qog'oz": 0, jami: 0 },
     /** detail < 1: sekin videokartada sodda nusxalar yaqinroqda boshlanadi. */
     update(cam, detail = 1) {
-      cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); let same = last[16] === detail + (ready ? 10 : 0); for (let i = 0; i < 16; i++) if (Math.abs(last[i] - pm.elements[i]) > 1e-5 * (1 + Math.abs(pm.elements[i]))) { same = false; break; } if (same) return;
-      last.set(pm.elements); last[16] = detail + (ready ? 10 : 0); fr.setFromProjectionMatrix(pm); eye.value.setFromMatrixPosition(cam.matrixWorld); const e = eye.value; let p = 0, solid = 0;
+      const key = `${vision.version},${detail},${ready}`; if (key === last) return; last = key; eye.value.setFromMatrixPosition(cam.matrixWorld); const e = eye.value; let p = 0, solid = 0;
       for (const k of kinds) {
         if (!k.lod) continue; const n = [0, 0, 0], at = k.at.map((v) => v * detail), max = k.lod[0][0].instanceMatrix.count;
         k.lod.forEach((ps, i) => ps.forEach((x) => x.material.userData.range.set(i ? at[i - 1] : 0, at[i])));
         for (const t of k.list) {
-          ball.center.set(t.x, t.y, t.z); ball.radius = t.r; if (!fr.intersectsSphere(ball)) continue;
+          if (!sees(t.x, t.y, t.z, t.r)) continue;
           const d = Math.hypot(e.x - t.m[12], e.y - t.m[13], e.z - t.m[14]); let i = d < at[0] ? 0 : d < at[1] ? 1 : d < at[2] ? 2 : 3;
-          const put = (j) => { if (j === 3) { if (ready) { const E = k.E * t.s; pA.array.set([t.x, t.y, t.z, E], p * 4); pB.array.set([k.s, t.id, at[2]], p++ * 3); } } else if (n[j] < max) { for (const x of k.lod[j]) x.instanceMatrix.array.set(t.m, n[j] * 16); n[j]++; } };
+          const put = (j) => { if (j === 3) { if (ready) { const E = k.E * t.s; pA.array.set([t.x, t.y, t.z, E], p * 4); pB.array.set([k.s, t.id, at[2]], p++ * 3); } } else if (n[j] >= max) put(j + 1); else { for (const x of k.lod[j]) x.instanceMatrix.array.set(t.m, n[j] * 16); n[j]++; } };
           put(i); if (i < 3 && d > at[i] * (1 - BAND)) put(i + 1); if (i > 0 && d < at[i - 1] * (1 + BAND)) put(i - 1);
         }
         k.lod.forEach((ps, i) => ps.forEach((x) => { x.count = n[i]; x.visible = n[i] > 0; x.instanceMatrix.clearUpdateRanges(); x.instanceMatrix.addUpdateRange(0, n[i] * 16); x.instanceMatrix.needsUpdate = true; })); solid += n[0] + n[1] + n[2];

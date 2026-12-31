@@ -1,5 +1,6 @@
 // ASOSIY YO'L: 15 m, to'rt qator. O'rni va eni sun'iy yo'ldosh suratidan o'lchangan. Ikki chekkasida panjara, narigi panjara ortida trotuar.
 import * as T from 'three';
+import { watch } from './vision.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { M } from './kit.js';
 import { faceted } from './tex.js';
@@ -34,5 +35,5 @@ export function buildRoad(scene) {
   const B = (w, h, d, x, y, z) => new T.BoxGeometry(w, h, d).translate(x, y, z), one = mergeGeometries([B(0.07, 1.05, 0.07, -1.25, 0.6, 0), B(2.5, 0.05, 0.04, 0, 1.06, 0), B(2.5, 0.04, 0.04, 0, 0.32, 0), ...Array.from({ length: 11 }, (_, i) => B(0.022, 0.74, 0.022, -1.04 + i * 0.208, 0.69, 0))]);
   const metal = new T.MeshStandardMaterial({ color: '#dfe2e0', roughness: 0.45, metalness: 0.25 }), o = new T.Object3D(), cells = new Map();
   for (const z of [FENCE.near, FENCE.far]) for (let x = FENCE.x[0]; x < FENCE.x[1]; x += 2.5) { if (z === FENCE.near && GATES.some(([a, b]) => x + 1.3 > a && x - 1.3 < b)) continue; const k = `${Math.floor(x / 80)},${z}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push([x, z]); }
-  for (const c of cells.values()) { const m = new T.InstancedMesh(one, metal, c.length); c.forEach(([x, z], i) => { o.position.set(x, 0.08, z); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; root.add(m); }
+  for (const c of cells.values()) { const m = new T.InstancedMesh(one, metal, c.length); c.forEach(([x, z], i) => { o.position.set(x, 0.08, z); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; watch(m); root.add(m); }
 }
