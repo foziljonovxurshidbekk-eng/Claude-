@@ -85,7 +85,7 @@ export function buildEnv(scene, renderer) {
   function apply() {
     const az = T.MathUtils.degToRad(cur.az), el = T.MathUtils.degToRad(cur.el); uni.dir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
     sun.color.copy(cur.sun); sun.intensity = cur.i; scene.environmentIntensity = cur.amb; // to'ldiruvchi chiroq yo'q: faqat quyosh va osmon
-    uni.top.value.copy(cur.top); uni.hor.value.copy(cur.hor); uni.sunC.value.copy(cur.sun).multiplyScalar(Math.min(1, cur.i / 3)); setHaze(uni.dir.value, C('#000').copy(cur.sun).multiplyScalar(cur.dark > 0.9 ? 0 : 0.045 * cur.i)); uni.cloud.value = cur.cloud; uni.night.value = cur.dark;
+    uni.top.value.copy(cur.top); uni.hor.value.copy(cur.hor); uni.sunC.value.copy(cur.sun).multiplyScalar(Math.min(1, cur.i / 3)); setHaze(uni.dir.value, C('#000').copy(cur.sun).multiplyScalar(cur.dark > 0.9 ? 0 : 0.028 * cur.i)); uni.cloud.value = cur.cloud; uni.night.value = cur.dark;
     scene.fog.color.copy(cur.hor); scene.fog.density = cur.fog; renderer.toneMappingExposure = cur.exp; night = cur.night;
     setRoomNight(Math.max(0.06, night)); lampShade.emissiveIntensity = 2.2 * night; lampMat.emissiveIntensity = 6 * night; setLamps(night);
     for (const q of snowy) q.m.color.copy(q.c).lerp(white, q.k * cur.snow).multiplyScalar(q.m === M.paving || q.m === M.asphalt ? 1 - 0.3 * cur.rain : 1);
@@ -98,7 +98,7 @@ export function buildEnv(scene, renderer) {
   apply(); bake();
 
   return {
-    wide, get rays() { return { k: 0.0026 * cur.i * (1 - cur.rain) * (cur.dark > 0.9 ? 0 : 1), c: cur.sun, d: uni.dir.value }; },
+    wide, get rays() { return { k: 0.0032 * cur.i * (1 - cur.rain) * (cur.night > 0.9 ? 0 : 1), lamp: cur.night > 0.05 ? 0.028 * cur.night * (1 + cur.rain + cur.snow) : 0, c: cur.sun, d: uni.dir.value }; },
     get time() { return time; }, get weather() { return wx; }, get night() { return night; }, get horizon() { return cur.hor; }, get outdoor() { return cur.rain < 0.5 && cur.dark < 0.9 ? 1 : 0; },
     set(t, w) { time = t ?? time; wx = w ?? wx; from = cur; k = 0; },
     /** Soyani diqqat markaziga qaratadi: xonadonda aniqroq soya. */

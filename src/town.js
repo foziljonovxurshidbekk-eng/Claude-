@@ -5,12 +5,27 @@ import { geo, faceted } from './tex.js';
 import { ground, patch } from './nature.js';
 import { HAZE, hazeDist } from './light.js';
 
-const WALLS = ['#e9e2d3', '#dcd2bf', '#efe9de', '#d8cdbb', '#e4d9c4', '#cfc6b8', '#e8dccb'], ROOFS = ['#8d8a84', '#9a9790', '#7d5a48', '#8c6552', '#6f7a80', '#a39c90', '#74685e', '#5f6f7c'];
+const WALLS = ['#e9e2d3', '#dcd2bf', '#efe9de', '#d8cdbb', '#e4d9c4', '#cfc6b8', '#e8dccb', '#94705f', '#a3826c'], ROOFS = ['#8d8a84', '#9a9790', '#7d5a48', '#8c6552', '#6f7a80', '#a39c90', '#74685e', '#5f6f7c'];
 let rs = 11; const R = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
-/** 12 x 12 m bo'lak: 4 x 4 deraza. lit: tunda yonadigan derazalar. */
-const facade = (lit) => { rs = 5; return canvasTex(512, (g, s) => { g.fillStyle = lit ? '#000' : '#fff'; g.fillRect(0, 0, s, s); const k = s / 4; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const on = R() > 0.62; if (lit && !on) continue; const x = i * k + k * 0.27, y = j * k + k * 0.22, w = k * 0.46, h = k * 0.48; if (!lit) { g.fillStyle = '#f7f7f5'; g.fillRect(x - 4, y - 4, w + 8, h + 8); } g.fillStyle = lit ? ['#ffcf8a', '#ffe0b0', '#ffc070'][(i + j) % 3] : '#4b565e'; g.fillRect(x, y, w, h); if (!lit) { g.fillStyle = '#f7f7f5'; g.fillRect(x + w / 2 - 2, y, 4, h); } } }, 1); };
-const wall = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map: facade(false), emissive: '#ffffff', emissiveMap: facade(true), emissiveIntensity: 0 });
-patch(wall, `{ float s=nf(vec2(vW.x+vW.z,vW.y*.35)*.9); diffuseColor.rgb*=mix(.62,1.,smoothstep(0.,1.1,vW.y+s*.5-.15))*(.8+.3*s)*(.9+.2*nf(vW.xz*.05)); }`); // devor etagi va yomg'ir izlari
+/** 12 x 12 m bo'lak: 4 x 4 deraza. lit: tunda yonadigan derazalar, bump: relyef. Deraza o'yig'i, tokcha va suvoq dog'lari bor: kunduzi devor yalang'och ko'rinmaydi. */
+const facade = (kind) => { rs = 5; const lit = kind === 'lit', bump = kind === 'bump', Q = Array.from({ length: 16 }, () => ({ on: R() > 0.62, a: R(), b: R(), c: R() })); return canvasTex(1024, (g, s) => {
+  const k = s / 4, fill = (c, ...r) => { g.fillStyle = c; g.fillRect(...r); }; fill(lit ? '#000' : bump ? '#999' : '#f4f3f0', 0, 0, s, s); rs = 77;
+  if (!lit) for (let i = 0; i < 2600; i++) { const r = 2 + R() * R() * 46, x = R() * s, y = R() * s; g.fillStyle = R() > 0.42 ? `rgba(70,58,44,${bump ? 0.05 : 0.035})` : `rgba(255,255,255,${bump ? 0.06 : 0.07})`; for (const [a, b] of [[0, 0], [x > s / 2 ? -s : s, 0], [0, y > s / 2 ? -s : s]]) { g.beginPath(); g.ellipse(x + a, y + b, r, r * (0.4 + R() * 0.8), R() * 3, 0, 7); g.fill(); } }
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const q = Q[i * 4 + j]; if (lit && !q.on) continue; const x = i * k + k * 0.27, y = j * k + k * 0.22, w = k * 0.46, h = k * 0.48;
+    if (lit) { fill(['#ffcf8a', '#ffe0b0', '#ffc070'][(i + j) % 3], x, y, w, h); fill('#000', x + w / 2 - 4, y, 8, h); continue; }
+    if (bump) { fill('#fff', x - 14, y + h + 6, w + 28, 12); fill('#444', x - 5, y - 6, w + 10, h + 10); fill('#777', x, y, w, h); continue; }
+    for (const e of [0.06, 0.5, 0.9]) { const X = x + w * (e + q.a * 0.06), l = k * (0.12 + 0.2 * q.b), d = g.createLinearGradient(0, y + h + 16, 0, y + h + 16 + l); d.addColorStop(0, 'rgba(72,58,42,.34)'); d.addColorStop(1, 'rgba(72,58,42,0)'); g.fillStyle = d; g.fillRect(X, y + h + 16, 7 + q.c * 12, l); } // tokcha tagidan oqqan izlar
+    fill('rgba(20,18,16,.3)', x - 8, y + h + 16, w + 20, 9); fill('#23262a', x - 7, y - 8, w + 14, h + 12); fill('#eceae4', x - 3, y + 2, w + 6, h + 2); // o'yiq soyasi va rom
+    const d = g.createLinearGradient(x, y, x + w * 0.5, y + h); d.addColorStop(0, '#10171d'); d.addColorStop(0.55, '#26323a'); d.addColorStop(1, '#5d6d77'); g.fillStyle = d; g.fillRect(x + 5, y + 9, w - 10, h - 13);
+    if (q.a > 0.55) { fill('rgba(214,204,186,.5)', x + 5, y + 9, (w - 10) * (0.18 + 0.2 * q.b), h - 13); fill('rgba(214,204,186,.42)', x + w - 5 - w * 0.2, y + 9, w * 0.2, h - 13); } // parda
+    fill('#eceae4', x + w / 2 - 5, y + 4, 10, h - 4); if (q.c > 0.5) fill('#eceae4', x + w / 2, y + h * 0.3, w / 2, 7); fill('rgba(8,10,12,.55)', x - 3, y + 1, w + 6, 9); fill('#d9d5cb', x - 12, y + h + 5, w + 24, 11); // yuqori soya va tokcha
+    if (q.b > 0.72) { const X = x + w + k * 0.06, Y = y + h * 0.62; fill('rgba(20,18,16,.35)', X + 5, Y + 8, k * 0.2, k * 0.17); fill('#e6e6e2', X, Y, k * 0.2, k * 0.15); g.fillStyle = '#5b6065'; g.beginPath(); g.arc(X + k * 0.075, Y + k * 0.075, k * 0.055, 0, 7); g.fill(); } // konditsioner
+  } }, 1); };
+const wall = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map: facade('kun'), bumpMap: Object.assign(facade('bump'), { colorSpace: T.NoColorSpace }), bumpScale: 3, emissive: '#ffffff', emissiveMap: facade('lit'), emissiveIntensity: 0 });
+patch(wall, `{ vec2 m=vMapUv*12.; float s=nf(vec2(vW.x+vW.z,vW.y*.35)*.9), b=nf(vec2(vW.x-vW.z,vW.y)*3.1);
+  if(vColor.r<.5){ vec2 q=m/vec2(.26,.085); q.x+=.5*mod(floor(q.y),2.); vec2 e=abs(fract(q)-.5), w=fwidth(q); float line=max(smoothstep(.5-.05-w.x,.5,e.x),smoothstep(.5-.13-w.y,.5,e.y)); float glass=step(.4,dot(texture2D(map,vMapUv).rgb,vec3(.33))); diffuseColor.rgb*=mix(1.,mix(.86+.34*nn(floor(q)*1.7),1.5,line),glass*(1.-smoothstep(.35,1.1,max(w.x,w.y)))); } // g'isht
+  diffuseColor.rgb*=mix(.42,1.,smoothstep(0.,1.3,vW.y+s*.7-.25))*(.66+.52*s)*(.86+.26*b)*(.86+.3*nf(vW.xz*.05)); }`); // devor etagi, yomg'ir izlari, suvoq
 const roof = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: T.DoubleSide }), over = { polygonOffset: true, polygonOffsetFactor: -1 };
 const yard = ground(0.42, ['.96', '.98', '.92'], { ...over, polygonOffsetUnits: -8 }), road = M.asphalt.clone(), rail = new T.MeshStandardMaterial({ color: '#6f675f', roughness: 1, ...over, polygonOffsetUnits: -12 });
 Object.assign(road, over, { polygonOffsetUnits: -16 });
@@ -39,7 +54,12 @@ export async function buildTown(scene) {
     } else for (const t of T.ShapeUtils.triangulateShape(P.map(([x, z]) => new T.Vector2(x, z)), [])) tri(...t.map((i) => [P[i][0], h, P[i][1]]));
   }
   const mesh = (p, c, m, uv) => { const g = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(p, 3)).setAttribute('color', new T.Float32BufferAttribute(c, 3)).setAttribute('uv', new T.Float32BufferAttribute(uv ?? new Float32Array((p.length / 3) * 2), 2)); g.computeVertexNormals(); const q = new T.Mesh(g, m); g.computeBoundingSphere(); q.receiveShadow = true; q.castShadow = true; root.add(q); };
-  patch(roof, `{ float u=dot(vW.xz,normalize(vec2(.8,.6))), w=fwidth(u); diffuseColor.rgb*=1.-.22*(1.-smoothstep(.05,.3,w))*smoothstep(.25,.0,abs(fract(u*2.2)-.5)); float s=nf(vW.xz*.35); diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.62)*(.66+.55*s); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.29,.22),smoothstep(.56,.8,nf(vW.xz*.8+30.))*.4*(1.-snowU)); }`);
+  patch(roof, `{ vec3 wn=(vec4(normalize(vNormal),0.)*viewMatrix).xyz; float slope=length(wn.xz), s=nf(vW.xz*.35), g=nf(vW.xz*2.3);
+    diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.8)*(.4+.95*s)*(.84+.3*g);
+    if(slope>.05){ vec2 ax=vec2(-wn.z,wn.x)/slope, dn=wn.xz/slope; float u=dot(vW.xz,ax), v=dot(vW.xz,dn), w=fwidth(u); // tunuka: to'lqin, choklar, har varaq o'z rangida
+      diffuseColor.rgb*=1.-.34*(1.-smoothstep(.04,.2,w))*(.5+.5*cos(u*31.4)); vec2 c=vec2(u/1.1,v/2.4); diffuseColor.rgb*=.8+.36*nn(floor(c)*3.7+9.); vec2 e=abs(fract(c)-.5), cw=fwidth(c); diffuseColor.rgb*=1.-.42*max(smoothstep(.47-cw.x,.5,e.x),smoothstep(.485-cw.y,.5,e.y))*(1.-smoothstep(.25,.7,max(cw.x,cw.y))); }
+    else { float r=abs(fract(vW.x*.5)-.5); diffuseColor.rgb*=(1.-.3*smoothstep(.46-fwidth(vW.x),.5,r))*mix(1.,.6,smoothstep(.55,.75,nf(vW.xz*.12+7.))); } // tekis tom: ruberoid choki va dog'lar
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.17,.11),smoothstep(.54,.78,nf(vW.xz*.8+30.))*.55*(1.-snowU)); }`);
   const base = roof.onBeforeCompile; roof.onBeforeCompile = (s) => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (dot((viewMatrix*vec4(0.,1.,0.,0.)).xyz,normal)<0.) normal=-normal;'); };
   for (const c of cells.values()) { mesh(c.w, c.wc, wall, c.wu); mesh(c.r, c.rc, roof); }
   // Ko'priklar: soy ustida yon devori bor

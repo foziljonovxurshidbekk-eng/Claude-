@@ -16,6 +16,6 @@ export function buildPost(renderer, scene, camera, env) {
     on: true, ao, rays, setNight(n) { bloom.strength = 0.1 + 0.28 * n; bloom.threshold = 1.5 - 0.9 * n; },
     resize(w, h) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); bloom.setSize((w * renderer.getPixelRatio()) / 2, (h * renderer.getPixelRatio()) / 2); },
     /** plan: xonadon ko'rinishi, burchak soyasi kichikroq radiusda. */
-    render(plan) { if (!this.on) return renderer.render(scene, camera); ao.configuration.aoRadius = plan ? 0.9 : 3.2; rays.enabled = !this.noRays && !plan; const r = env.rays; rays.u.k.value = r.k; rays.u.col.value.copy(r.c); rays.u.sun.value.copy(r.d); composer.render(); },
+    render(plan) { if (!this.on) return renderer.render(scene, camera); ao.configuration.aoRadius = plan ? 0.9 : 3.2; rays.enabled = !this.noRays && !plan; const r = env.rays; rays.u.k.value = r.k; rays.u.lampK.value = r.lamp; rays.u.col.value.copy(r.c); rays.u.sun.value.copy(r.d); composer.render(); },
   };
 }

@@ -52,7 +52,7 @@ export async function buildSite(scene) {
   // Takrorlanadigan narsalar bo'laklarga bo'linadi: ko'rinmagani chizilmaydi
   const o = new T.Object3D();
   const place = (list, ps) => {
-    const cells = new Map(); for (const q of list) { const k = `${Math.floor(q[0] / 70)},${Math.floor(q[2] / 70)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(q); }
+    const cells = new Map(); for (const q of list) { const k = `${Math.floor(q[0] / 40)},${Math.floor(q[2] / 40)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(q); }
     for (const c of cells.values()) for (const [g, mat] of ps) { const m = new T.InstancedMesh(g, mat, c.length); c.forEach(([x, y, z, a, k], i) => { o.position.set(x, y, z); o.rotation.set(0, a, 0); o.scale.setScalar(k); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; root.add(m); }
   };
   const inst = D.site.inst; buildRoad(scene); for (const [x, z, n, k] of roadTrees()) inst[`Daraxt${n}`].push([x - SHIFT, 0.1, z, x * 2.1, k]); for (const [x, z, a] of roadLamps()) inst.Chiroq.push([x - SHIFT, 0.13, z, a, 1.25]);

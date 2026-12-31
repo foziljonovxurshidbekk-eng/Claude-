@@ -41,7 +41,7 @@ T.ShaderChunk.lights_fragment_maps += `
 \t\t#endif\n`).replace('\t\tRE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );\n\n\t}\n\t#pragma unroll_loop_end\n', (m, at, all) => (all.lastIndexOf('directionalLights[ i ]', at) > 0 ? m.replace('\t\tRE_Direct', '\t\t#if UNROLLED_LOOP_INDEX == 0\n\t\tRE_Direct').replace(');\n', ');\n\t\t#endif\n') : m)); }
 
 // HAVO: loyihadan uzoqlashgan sari hamma narsa tumanga singib ketadi (2-xarita chegarasidan narisi chizilmaydi). Quyosh tomonda tuman iliq va yorug'.
-export const HAZE = { x: [-160, 200], from: 110, to: 400 };
+export const HAZE = { x: [-160, 200], from: 165, to: 400 };
 export const hazeDist = (x, z) => Math.hypot(Math.max(HAZE.x[0] - x, 0, x - HAZE.x[1]), z);
 const hz = shared(new T.Vector4(0, 1, 0, 0)), hc = shared(new T.Vector3());
 for (const id of ['basic', 'points', 'lambert', 'phong', 'standard', 'physical']) Object.assign(T.ShaderLib[id].uniforms, { hazeS: { value: hz }, hazeC: { value: hc } });
@@ -53,7 +53,7 @@ T.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   float f = 1. - exp(-fogDensity * fogDensity * d * d) * (1. - k * k * (3. - 2. * k)); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor + hazeC * pow(max(dot(vFogW / d, hazeS.xyz), 0.), 8.), f); }
 #endif
 `;
-export const sunDir = hz;
+export const sunDir = hz, LAMPS = { tex: lamp, lo: LO, hi: HI };
 export function setHaze(dir, c) { hz.set(dir.x, dir.y, dir.z, 0); hc.set(c.r, c.g, c.b); }
 
 /** Ochilgan xonadon yoki qavat ichi: osmon nuri yuqoridan tushadi. r: [xMin, zMin, xMax, zMax] */

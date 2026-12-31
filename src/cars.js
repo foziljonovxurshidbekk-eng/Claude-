@@ -33,20 +33,21 @@ export async function buildCars(scene, list) {
   const IDS = [0, 1, 2, 4], D = Object.fromEntries(IDS.map((i) => [i, {}])), get = (set) => Promise.all(IDS.map(async (i) => { D[i][set] = await files[`./avto/avto${i}-${set}.json`](); }));
   await Promise.all([get('mid'), get('far')]);
   const loader = new T.TextureLoader(), tex = {}, mats = {}, o = new T.Object3D();
-  const map = (id, k, srgb) => (tex[id + k + srgb] ??= (() => { const t = loader.load(urls[`./avto/avto${id}-${k}.webp`]); t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; })());
+  const map = (id, k, srgb, two) => (tex[id + k + srgb] ??= (() => { const t = loader.load(urls[`./avto/avto${id}-${k}.webp`]); t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; if (srgb) t.colorSpace = T.SRGBColorSpace; if (two) t.format = T.RGFormat; t.anisotropy = 8; return t; })());
   const size = (id) => { const q = Object.values(D[id].mid), lo = (k) => Math.min(...q.map((x) => x.lo[k])), hi = (k) => Math.max(...q.map((x) => x.lo[k] + x.s[k])); return { front: hi(0), back: lo(0), low: lo(1), w: (hi(2) - lo(2)) / 2 }; };
   const models = SPLIT.map((id, m) => ({ id, m, n: list.filter((c) => c.m === m).length, tint: m === 3 ? [118, 121, 126] : null, size: size(id), lod: {} }));
   const part = (M, set) => {
     M.lod[set] = Object.entries(D[M.id][set]).map(([key, q]) => {
       const [k, b, n, r] = key.split('|'), z = [M.size.front - (M.id === 2 || M.id === 4 ? 0.5 : 0.95), M.size.back + (M.id === 2 || M.id === 4 ? 0.35 : 0.7), M.size.low, 0];
-      const mat = (mats[M.id + key] ??= (() => { const x = new T.MeshPhysicalMaterial({ vertexColors: true, ...LOOK[k], map: b ? map(M.id, b, true) : null, normalMap: n ? map(M.id, n) : null, ...(r ? { roughnessMap: map(M.id, r), metalnessMap: map(M.id, r), roughness: 1, metalness: 1 } : {}) }); return ['lamp', 'far'].includes(k) || (k === 'paint' && (M.id === 2 || M.id === 4)) ? lights(x, k, z) : x; })());
+      const mat = (mats[M.id + key] ??= (() => { const x = new T.MeshPhysicalMaterial({ vertexColors: true, ...LOOK[k], map: b ? map(M.id, b, true) : null, normalMap: n ? map(M.id, n, false, true) : null, ...(r ? { roughnessMap: map(M.id, r), metalnessMap: map(M.id, r), roughness: 1, metalness: 1 } : {}) }); return ['lamp', 'far'].includes(k) || (k === 'paint' && (M.id === 2 || M.id === 4)) ? lights(x, k, z) : x; })());
       const g = geometry(q, M.tint && k === 'paint' && !b ? M.tint : null), x = new T.InstancedMesh(g, mat, Math.max(1, M.n)); g.setAttribute('on', new T.InstancedBufferAttribute(new Float32Array(Math.max(1, M.n)), 1));
       x.castShadow = false; x.receiveShadow = true; x.frustumCulled = false; x.count = 0; if (mat.transparent) x.renderOrder = k === 'lens' ? 4 : 3; scene.add(x); return x;
     });
   };
   for (const M of models) { part(M, 'mid'); part(M, 'far'); }
   // soyani doim yengil shakl beradi
-  const shade = models.map((M) => M.lod.far.map((f) => { const s = new T.InstancedMesh(f.geometry, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), Math.max(1, M.n)); s.castShadow = s.userData.mover = true; s.frustumCulled = false; scene.add(s); return s; }));
+  const shade = models.map((M) => M.lod.far.map((f) => { const s = new T.InstancedMesh(f.geometry, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), Math.max(1, M.n)); s.castShadow = s.userData.mover = true; s.frustumCulled = false; s.onBeforeShadow = () => { s.count = s.userData.all ?? 0; }; s.onBeforeRender = () => { s.count = 0; }; // faqat soyada chiziladi
+    scene.add(s); return s; }));
   // to'liq shakllar sahna ochilgach yuklanadi, kutib turish shart emas
   const full = get('near').then(() => { for (const M of models) part(M, 'near'); });
 
@@ -70,7 +71,7 @@ export async function buildCars(scene, list) {
         ball.center.copy(o.position); if (cam && !fr.intersectsSphere(ball)) continue; // kamera ortidagi mashina chizilmaydi, soyasi qoladi
         const i = k[set]++; for (const x of M.lod[set]) { x.setMatrixAt(i, o.matrix); x.geometry.attributes.on.array[i] = c.dir ? 1 : 0; }
       }
-      models.forEach((M, m) => { for (const set of LODS) for (const x of M.lod[set] ?? []) { x.count = cnt[m][set]; x.visible = x.count > 0; x.instanceMatrix.needsUpdate = true; x.geometry.attributes.on.needsUpdate = true; } for (const x of shade[m]) { x.count = cnt[m].all; x.visible = x.count > 0; x.instanceMatrix.needsUpdate = true; } });
+      models.forEach((M, m) => { for (const set of LODS) for (const x of M.lod[set] ?? []) { x.count = cnt[m][set]; x.visible = x.count > 0; x.instanceMatrix.needsUpdate = true; x.geometry.attributes.on.needsUpdate = true; } for (const x of shade[m]) { x.count = x.userData.all = cnt[m].all; x.visible = x.count > 0; x.instanceMatrix.needsUpdate = true; } });
       if (uN.value > 0.05 && cam) run.forEach((c, i) => {
         const { front, back, w } = models[c.m].size, h = c.dir;
         o.rotation.set(0, c.a, 0); o.scale.setScalar(1); o.position.set(c.x + h * (front - 0.1), 0.07, c.z); o.updateMatrix(); beams.setMatrixAt(i, o.matrix);
