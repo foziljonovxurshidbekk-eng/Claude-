@@ -98,6 +98,7 @@ export function buildEnv(scene, renderer) {
   apply(); bake();
 
   return {
+    wide, get rays() { return { k: 0.0026 * cur.i * (1 - cur.rain) * (cur.dark > 0.9 ? 0 : 1), c: cur.sun, d: uni.dir.value }; },
     get time() { return time; }, get weather() { return wx; }, get night() { return night; }, get horizon() { return cur.hor; }, get outdoor() { return cur.rain < 0.5 && cur.dark < 0.9 ? 1 : 0; },
     set(t, w) { time = t ?? time; wx = w ?? wx; from = cur; k = 0; },
     /** Soyani diqqat markaziga qaratadi: xonadonda aniqroq soya. */

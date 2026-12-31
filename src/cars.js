@@ -57,16 +57,18 @@ export async function buildCars(scene, list) {
   const run = list.filter((c) => c.dir), beamM = add(beamT, '#ffe2b4', 0), redM = add(haloT, '#ff2a14', 0), whiteM = add(haloT, '#ffedcf', 0);
   const mk = (g, m, n) => { const x = new T.InstancedMesh(g, m, Math.max(1, n)); x.frustumCulled = false; x.renderOrder = 5; scene.add(x); return x; };
   const beams = mk(new T.PlaneGeometry(13, 7).rotateX(-Math.PI / 2).translate(6.5, 0, 0), beamM, run.length), halos = mk(new T.PlaneGeometry(1, 1), whiteM, run.length * 2), reds = mk(new T.PlaneGeometry(1, 1), redM, run.length * 2);
-  const dir = new T.Vector3();
+  const dir = new T.Vector3(), fr = new T.Frustum(), pm = new T.Matrix4(), ball = new T.Sphere(new T.Vector3(), 3.5);
   return {
     full, setNight(k) { uN.value = k; beamM.opacity = 0.75 * k; whiteM.opacity = 0.8 * k; redM.opacity = 0.45 * k; beams.visible = halos.visible = reds.visible = k > 0.05; },
     update(cam) {
+      if (cam) { cam.updateMatrixWorld(); fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }
       const cnt = models.map(() => ({ near: 0, mid: 0, far: 0, all: 0 }));
       for (const c of list) {
         const M = models[c.m], k = cnt[c.m]; o.position.set(c.x, c.y - M.size.low, c.z); o.rotation.set(0, c.a, 0); o.scale.setScalar(1); o.updateMatrix(); const d = cam ? cam.position.distanceTo(o.position) : 1e3;
         let set = d < LIMIT[0] ? 'near' : d < LIMIT[1] ? 'mid' : 'far'; if (!M.lod[set]) set = 'mid';
-        const i = k[set]++; for (const x of M.lod[set]) { x.setMatrixAt(i, o.matrix); x.geometry.attributes.on.array[i] = c.dir ? 1 : 0; }
         const s = k.all++; for (const x of shade[c.m]) x.setMatrixAt(s, o.matrix);
+        ball.center.copy(o.position); if (cam && !fr.intersectsSphere(ball)) continue; // kamera ortidagi mashina chizilmaydi, soyasi qoladi
+        const i = k[set]++; for (const x of M.lod[set]) { x.setMatrixAt(i, o.matrix); x.geometry.attributes.on.array[i] = c.dir ? 1 : 0; }
       }
       models.forEach((M, m) => { for (const set of LODS) for (const x of M.lod[set] ?? []) { x.count = cnt[m][set]; x.visible = x.count > 0; x.instanceMatrix.needsUpdate = true; x.geometry.attributes.on.needsUpdate = true; } for (const x of shade[m]) { x.count = cnt[m].all; x.visible = x.count > 0; x.instanceMatrix.needsUpdate = true; } });
       if (uN.value > 0.05 && cam) run.forEach((c, i) => {

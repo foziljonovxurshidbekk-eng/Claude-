@@ -28,7 +28,7 @@ Object.assign(controls, { enableDamping: true, dampingFactor: 0.06, enablePan: f
 
 const [units] = await Promise.all([loadUnits(), loadFurniture()]);
 const { blocks, pickers } = buildBlocks(scene, units);
-const site = await buildSite(scene), life = await buildLife(scene, site), env = buildEnv(scene, renderer), post = buildPost(renderer, scene, camera);
+const site = await buildSite(scene), life = await buildLife(scene, site), env = buildEnv(scene, renderer), post = buildPost(renderer, scene, camera, env);
 
 // --- holat
 const state = { view: 'site', block: null, floor: null, unit: null, furniture: true, names: true, dims: false, rotate: true, filter: { rooms: null, free: false }, statuses: false };
@@ -136,7 +136,7 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
   limits();
 }
 function limits() { const u = state.view === 'unit' || state.view === 'floor'; pending = u ? { minD: 5, maxD: 120, maxP: rad(58) } : { minD: 30, maxD: 420, maxP: rad(84) }; controls.minDistance = 1; controls.maxDistance = 900; controls.maxPolarAngle = Math.PI; }
-T.DefaultLoadingManager.onLoad = () => env.touch(0, true); // kech kelgan barg yoki mebel rasmi soyada ham aks etsin
+T.DefaultLoadingManager.onLoad = () => { site.forest.snap(renderer); env.touch(0, true); }; // kech kelgan barg yoki mebel rasmi soyada ham aks etsin
 function applyToggles() {
   env.touch();
   for (const o of open) { if (o.furniture) o.furniture.visible = state.furniture; if (o.lines) o.lines.visible = state.view === 'unit' && state.dims; }
@@ -228,5 +228,5 @@ resize(); camera.position.set(330, 150, 260); controls.target.set(70, 0, 12); go
 let manual = false;
 let drawn = 0; // 120 Hz ekranda ham 60 kadr: tasvirga ta'sir qilmaydi, ish ikki baravar kam
 renderer.setAnimationLoop((t) => { if (t - drawn < 10.5) return; drawn = t; timer.update(t); if (manual) return; const dt = timer.getDelta(); step(Math.min(0.05, dt));
-  slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 1); if (slow > 90 && res > 1 && devicePixelRatio > 1) { res = res > 1.5 ? 1.5 : 1; slow = 0; resize(); } else if (slow > 150 && post.on) { post.on = false; slow = 0; } else if (slow > 150 && site.detail > 0.4) { site.detail *= 0.7; slow = 0; } }); // sekin videokartada aniqlik o'zi pasayadi
-if (import.meta.env.DEV) window.__app = { get life() { return life; }, app, renderer, camera, step(sec) { manual = true; const n = Math.ceil(sec / 0.05), r = renderer.render; renderer.render = (q, c) => { if (q !== scene) r.call(renderer, q, c); }; /* osmon yorug'ligi baribir hisoblanadi */ for (let i = 0; i < n - 1; i++) step(0.05); renderer.render = r; step(0.05); idle = 0; } };
+  slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 1); if (slow > 90 && res > 1 && devicePixelRatio > 1) { res = res > 1.5 ? 1.5 : 1; slow = 0; resize(); } else if (slow > 150 && !post.noRays) { post.noRays = true; slow = 0; } else if (slow > 150 && post.on) { post.on = false; slow = 0; } else if (slow > 150 && site.detail > 0.4) { site.detail *= 0.7; slow = 0; } }); // sekin videokartada aniqlik o'zi pasayadi
+if (import.meta.env.DEV) window.__app = { get life() { return life; }, site, scene, post, env, app, renderer, camera, step(sec) { manual = true; const n = Math.ceil(sec / 0.05), r = renderer.render; renderer.render = (q, c) => { if (q !== scene) r.call(renderer, q, c); }; /* osmon yorug'ligi baribir hisoblanadi */ for (let i = 0; i < n - 1; i++) step(0.05); renderer.render = r; step(0.05); idle = 0; } };

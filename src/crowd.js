@@ -21,7 +21,7 @@ function skinned(mat, pose) {
 
 /** people: [{ who, clip: 'walk'|'idle', phase, x, y, z, a, k, on }] */
 export async function buildCrowd(scene, people) {
-  const loader = new T.TextureLoader(), o = new T.Object3D();
+  const loader = new T.TextureLoader(), o = new T.Object3D(), fr = new T.Frustum(), pm = new T.Matrix4(), ball = new T.Sphere(), v = new T.Vector3();
   const models = await Promise.all(NAMES.map(async (name) => {
     const d = await files[`./odam/${name}.json`](), W = BONES * 3, rows = d.anim.walk.n + d.anim.idle.n, m = new Float32Array(W * 4 * rows); m.set(new Float32Array(bytes(d.anim.walk.m))); m.set(new Float32Array(bytes(d.anim.idle.m)), d.anim.walk.n * W * 4);
     const pose = new T.DataTexture(m, W, rows, T.RGBAFormat, T.FloatType); pose.needsUpdate = true;
@@ -39,9 +39,10 @@ export async function buildCrowd(scene, people) {
     /** qadam: s metr yurilganda oyoq shunga yarasha siljiydi, sirpanmaydi */
     stride: (who) => models[NAMES.indexOf(who)].stride,
     update(cam) {
+      if (cam) { cam.updateMatrixWorld(); fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }
       const cnt = models.map(() => 0);
       for (const p of people) {
-        if (!p.on || (cam && Math.hypot(cam.position.x - p.x, cam.position.y - p.y, cam.position.z - p.z) > FAR)) continue;
+        if (!p.on || (cam && Math.hypot(cam.position.x - p.x, cam.position.y - p.y, cam.position.z - p.z) > FAR)) continue; if (cam && !fr.intersectsSphere(ball.set(v.set(p.x, p.y + 1, p.z), 6))) continue; // soyasi kadrga tushishi mumkin: 6 m zaxira
         const i = (p.i ??= NAMES.indexOf(p.who)), m = models[i], n = cnt[i]; if (n >= MAX) continue; cnt[i]++;
         o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.a, 0); o.scale.setScalar(p.k ?? 1); o.updateMatrix(); m.mx.array.set(o.matrix.elements, n * 16);
         const w = p.clip === 'walk', A = m.d.anim, ph = w ? ((p.phase % 1) + 1) % 1 : Math.abs((p.phase % 2) - 1) * 0.97; m.an.setXYZ(n, w ? 0 : A.walk.n, w ? A.walk.n : A.idle.n, ph);

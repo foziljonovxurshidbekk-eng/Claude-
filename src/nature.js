@@ -3,7 +3,7 @@ import * as T from 'three';
 import { load, geo, bytes } from './tex.js';
 
 export const snowU = { value: 0 };
-const NOISE = `float nh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+export const NOISE = `float nh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float nn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(nh(i),nh(i+vec2(1,0)),f.x),mix(nh(i+vec2(0,1)),nh(i+vec2(1,1)),f.x),f.y); }
 float nf(vec2 p){ return nn(p)*.5+nn(p*2.1+3.)*.27+nn(p*4.3+9.)*.15+nn(p*8.7+1.)*.08; }`;
 /** Material shaderiga dunyo koordinatasi (vW) va shovqin qo'shadi. body: diffuseColor ustida ishlaydi. */
@@ -22,17 +22,19 @@ export function patch(m, body, uniforms = {}, extra = '') {
 }
 
 // --- barglar
-const leafMat = (name, color) => {
-  const m = new T.MeshStandardMaterial({ map: load(name, { colorSpace: T.SRGBColorSpace }), color, roughness: 0.95, side: T.DoubleSide, shadowSide: T.DoubleSide, alphaTest: 0.38, envMapIntensity: 0.85 });
+const texs = {}; export const leafTex = (name) => (texs[name] ??= load(name, { colorSpace: T.SRGBColorSpace }));
+export const leafMat = (name, color) => {
+  const m = new T.MeshStandardMaterial({ map: leafTex(name), color, roughness: 0.95, side: T.DoubleSide, shadowSide: T.DoubleSide, alphaTest: 0.38, envMapIntensity: 0.85 });
   // uzoqda barglar yo'qolib ketmasin: kichik mip'da shaffoflik kuchaytiriladi. Har daraxt rangi biroz farq qiladi. Qor ustki yuzaga tushadi
   patch(m, `{ vec2 q=fwidth(vMapUv)*512.; diffuseColor.a*=1.+max(0.,log2(max(q.x,q.y)))*.32; float v=nn(vW.xz*.11+4.)+.35*nn(vW.xz*1.3); diffuseColor.rgb*=mix(vec3(.92,.96,.78),vec3(1.18,1.1,.88),v/1.35); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.93),snowU*smoothstep(.25,.7,nn(vW.xz*3.+vW.y*2.))*.85); }`);
   // Normal doim tojdan tashqariga qaraydi: orqasi ko'ringan barg teskari ag'darilib qorayib qolmaydi
   const base = m.onBeforeCompile; m.onBeforeCompile = (s) => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal*=faceDirection;'); };
   return m;
 };
-export const leafMats = [leafMat('barg_ash', '#b3b8a6'), leafMat('barg_oak', '#a3ad9a'), leafMat('barg_terak', '#a9b3a0'), leafMat('barg_ash', '#8f9c88')];
-const OF = { Daraxt0: 0, Daraxt1: 1, Daraxt2: 0, Daraxt3: 1, Terak: 2, Buta: 3 };
-const bt = load('postloq-c', { colorSpace: T.SRGBColorSpace, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping }); bt.repeat.set(1.6, 0.7);
+export const LEAF = [['barg_ash', '#b3b8a6'], ['barg_oak', '#a3ad9a'], ['barg_terak', '#a9b3a0'], ['barg_ash', '#8f9c88']];
+export const leafMats = LEAF.map((q) => leafMat(...q));
+export const OF = { Daraxt0: 0, Daraxt1: 1, Daraxt2: 0, Daraxt3: 1, Terak: 2, Buta: 3 };
+export const bt = load('postloq-c', { colorSpace: T.SRGBColorSpace, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping }); bt.repeat.set(1.6, 0.7);
 export const bark = new T.MeshStandardMaterial({ map: bt, roughness: 1 });
 
 /** Barg to'plamlaridan har step-chisini oladi, hajm yo'qolmasligi uchun kattalashtiradi. Normal toj markazidan tashqariga: yumshoq soya. */

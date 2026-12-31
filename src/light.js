@@ -53,6 +53,7 @@ T.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   float f = 1. - exp(-fogDensity * fogDensity * d * d) * (1. - k * k * (3. - 2. * k)); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor + hazeC * pow(max(dot(vFogW / d, hazeS.xyz), 0.), 8.), f); }
 #endif
 `;
+export const sunDir = hz;
 export function setHaze(dir, c) { hz.set(dir.x, dir.y, dir.z, 0); hc.set(c.r, c.g, c.b); }
 
 /** Ochilgan xonadon yoki qavat ichi: osmon nuri yuqoridan tushadi. r: [xMin, zMin, xMax, zMax] */
