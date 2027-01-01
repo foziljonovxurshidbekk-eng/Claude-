@@ -11,12 +11,13 @@ import { vision } from './vision.js';
 import { buildPost } from './post.js';
 import { buildLife } from './life.js';
 import { buildEnv } from './env.js';
+import { setupPictures, loadInside } from './ktx.js';
 import { loadFurniture, furnitureReady, joinFurniture } from './furniture.js';
 import { dispose, setRoomLamps } from './kit.js';
 import { mountUI, uz } from './ui.js';
 
 const canvas = document.getElementById('scene');
-const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); setupPictures(renderer);
 // Avval yaxlit narsalar yaqindan uzoqqa, keyin barglar: bino yoki yer to'sgan joy ikki marta hisoblanmaydi
 renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.material.alphaTest > 0) - (b.material.alphaTest > 0) || a.z - b.z || a.id - b.id);
 // Rang uslubi maketdagi (Blender) bilan bir xil: AgX, o'rtacha yuqori kontrast
@@ -93,7 +94,7 @@ function setCut(blockId, floor) {
   }
 }
 function clipOn(b, on) {
-  const c = b.cut; if (c.on === on) return; c.on = on;
+  const c = b.cut; if (c.on === on) return; c.on = b.body.visible = on;
   b.body.traverse((m) => {
     if (!m.isMesh) return; const src = m.userData.mat;
     if (on && !c.mats.has(src)) { const k = src.clone(); Object.assign(k, { onBeforeCompile: src.onBeforeCompile, customProgramCacheKey: src.customProgramCacheKey, clippingPlanes: [c.plane], clipShadows: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); c.mats.set(src, k); }
@@ -124,7 +125,7 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
     const show = units.filter((u) => u.block === block && u.floor === floor && (view === 'floor' || u === unit));
     holder = new T.Group(); holder.position.y = y + 0.02; b.inner.add(holder);
     for (const u of show) { const it = interior(u, view === 'floor'); holder.add(it.group); it.furniture.visible = state.furniture; it.lines.visible = false; it.unit = u; if (view === 'unit') it.labels.forEach((l) => addLabel(l, it.group)); else addLabel({ type: 'unit', text: u.kind === 'shop' ? `Do'kon ${u.no}` : `${u.no}-xonadon`, sub: `${u.rooms ? `${u.rooms} xona, ` : ''}${u.area.toFixed(1)} m²`, color: STATUS[u.status].color, pos: new T.Vector3(u.plan.pick[0] + u.plan.pick[2] / 2, 0.05, u.plan.pick[1] + u.plan.pick[3] / 2) }, it.group); open.push(it); }
-    let all = null; if (view === 'floor') { holder.add(coreInterior(floor)); all = joinFurniture(open); for (const it of open) { it.furniture.removeFromParent(); it.furniture = null; } holder.add(all); }
+    let all = null; if (view === 'floor') { holder.add(joinFurniture([{ group: { position: new T.Vector3() }, furniture: coreInterior(floor) }, ...open.map((it) => { const s = it.group.children[0]; s.removeFromParent(); return { group: it.group, furniture: s }; })], false)); all = joinFurniture(open); for (const it of open) { it.furniture.removeFromParent(); it.furniture = null; } holder.add(all); }
     open.push({ group: holder, furniture: all, lines: null });
     holder.updateMatrixWorld(true);
     const world = (l, o) => { const a = o.localToWorld(new T.Vector3(l.r[0], 0, l.r[1])), c = o.localToWorld(new T.Vector3(l.r[2], 0, l.r[3])); return { p: o.localToWorld(new T.Vector3(l.x, 2.25, l.z)), r: [Math.min(a.x, c.x), Math.min(a.z, c.z), Math.max(a.x, c.x), Math.max(a.z, c.z)] }; };
@@ -151,7 +152,7 @@ function rest() { queue ??= (async () => { await calm(); await life.fleet.more('
 setTimeout(() => rest(), 15000); // biror rasm kelmay qolsa ham navbat to'xtamaydi
 /** Mebel kelganda ochiq turgan xonadon yoki qavat joyida to'ldiriladi, kamera harakati buzilmaydi. */
 async function furnish() {
-  if (furnitureReady()) return; await loadFurniture(); if (state.view !== 'unit' && state.view !== 'floor') return;
+  loadInside();  if (furnitureReady()) return; await loadFurniture(); if (state.view !== 'unit' && state.view !== 'floor') return;
   const f = fly, t = idle; go(state.view, state); fly = f; idle = t; if (!f) { controls.enabled = true; controls.minDistance = pending.minD; controls.maxDistance = pending.maxD; controls.maxPolarAngle = pending.maxP; }
 }
 function applyToggles() {

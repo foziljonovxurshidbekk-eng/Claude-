@@ -3,7 +3,8 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roomLit, canvasTex, box } from './kit.js';
 import { bytes } from './tex.js';
-const files = import.meta.glob('./mebel/model/*.json', { import: 'default' }), urls = import.meta.glob('./mebel/*.webp', { eager: true, query: '?url', import: 'default' }), loader = new T.TextureLoader();
+import { picture } from './ktx.js';
+const files = import.meta.glob('./mebel/model/*.json', { import: 'default' });
 const DATA = {}; let job = null, ready = false;
 /** Mebel sahna ochilgach orqa fonda, birma-bir yuklanadi: ochilish uni kutmaydi, kamera harakati ham uzilmaydi. */
 export const loadFurniture = () => (job ??= (async () => {
@@ -36,7 +37,7 @@ const mats = new Map();
 function material(id, q) {
   const key = `${id}|${q.m}`; if (mats.has(key)) return mats.get(key);
   let m; const col = TINT[id]?.[q.m], o = { color: col ?? new T.Color().setRGB(...q.kd, T.SRGBColorSpace) };
-  if (q.map) { const t = loader.load(urls[`./mebel/mebel-${q.map}.webp`], () => { if (m.userData.late) { m.map = t; m.color.set('#fff'); m.needsUpdate = true; } }); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; o.map = t; if (q.al) { o.alphaTest = 0.4; o.side = T.DoubleSide; } }
+  if (q.map) { const t = picture(`mebel/mebel-${q.map}`, { colorSpace: T.SRGBColorSpace, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: 8 }, () => { if (m.userData.late) { m.map = t; m.color.set('#fff'); m.needsUpdate = true; } }); o.map = t; if (q.al) { o.alphaTest = 0.4; o.side = T.DoubleSide; } }
   if (/shade|lamp_tile/i.test(q.m)) m = lampShade;
   else if (/mirror|reflect/i.test(q.m)) m = std({ color: '#c8d0d2', metalness: 1, roughness: 0.04 });
   else if (/screen|cooker/i.test(q.m) || id === 'cooktop') m = std({ ...o, color: '#111', map: id === 'cooktop' ? o.map : null, roughness: 0.08 });
@@ -125,10 +126,24 @@ function lite(g) {
   }
   LITE.set(g, r); return r;
 }
+// Rasmsiz jihozlar (bo'yoq, metall, mato): rangi va yaltirashi shaklning o'ziga yoziladi, shunda o'nlab material bitta buyruqda chiziladi
+const mixes = new Map();
+function mixed(src) {
+  const key = `${src.bumpMap ? 1 : 0}${src.side}`; if (mixes.has(key)) return mixes.get(key);
+  const m = std({ vertexColors: true, roughness: 1, metalness: 1, side: src.side, ...(src.bumpMap ? { bumpMap: src.bumpMap, bumpScale: src.bumpScale } : {}) }), base = m.onBeforeCompile, pk = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => { base(s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 rm; varying vec2 vRm;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRm = rm;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRm;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRm.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRm.y;'); };
+  m.customProgramCacheKey = () => `${pk}rm`; mixes.set(key, m); return m;
+}
+const plain = (m) => m.isMeshStandardMaterial && !m.map && !m.userData.late && !m.transparent && !m.alphaTest && !m.vertexColors && !m.emissive.getHex() && !m.normalMap && !m.roughnessMap;
 /** Bir nechta xonadon mebelini materiallar bo'yicha bitta guruhga yig'adi. items: [{ group, furniture }] */
-export function joinFurniture(items) {
+export function joinFurniture(items, paint = true) {
   const by = new Map(), out = new T.Group();
   for (const { group, furniture } of items) for (const m of furniture.children) { if (!by.has(m.material)) by.set(m.material, []); by.get(m.material).push(m.geometry.translate(group.position.x, 0, group.position.z)); }
+  for (const [mat, list] of [...by]) if (paint && plain(mat)) { // bo'yalgan jihozlar umumiy materialga o'tadi
+    const to = mixed(mat); if (!by.has(to)) by.set(to, []);
+    for (const g of list) { const n = g.attributes.position.count, c = new Float32Array(n * 3), r = new Float32Array(n * 2); for (let i = 0; i < n; i++) { mat.color.toArray(c, i * 3); r[i * 2] = mat.roughness; r[i * 2 + 1] = mat.metalness; } g.setAttribute('color', new T.BufferAttribute(c, 3)).setAttribute('rm', new T.BufferAttribute(r, 2)); by.get(to).push(g); }
+    by.delete(mat);
+  }
   for (const [mat, list] of by) { const m = new T.Mesh(mergeGeometries(list), mat); m.castShadow = !mat.transparent; m.receiveShadow = true; out.add(m); list.forEach((k) => k.dispose()); }
   return out;
 }

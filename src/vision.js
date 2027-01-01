@@ -34,19 +34,20 @@ function seesBox(b) {
 const main = (f) => [0, 2].every((k) => { const a = f.planes[k], b = fr.planes[k]; return Math.abs(a.constant - b.constant) < 1e-3 && a.normal.distanceToSquared(b.normal) < 1e-8; });
 const base = T.Frustum.prototype.intersectsObject;
 T.Frustum.prototype.intersectsObject = function (o) {
+  const u = o.userData; if (u.seen !== undefined) { if (main(this)) return u.seen > 0; if (u.mover) return true; } // kadrda bitta ham nusxasi yo'q to'plam videokartaga umuman yuborilmaydi
   if (!base.call(this, o)) return false; if (!on || !o.isMesh || !main(this)) return true;
-  const u = o.userData, e = o.matrixWorld.elements; let c = u.box; if (!c || c.x !== e[12] || c.y !== e[13] || c.z !== e[14] || c.a !== e[0]) {
+  const e = o.matrixWorld.elements; let c = u.box; if (!c || c.x !== e[12] || c.y !== e[13] || c.z !== e[14] || c.a !== e[0]) {
     if (o.isInstancedMesh) { if (!o.boundingBox) { const n = o.count; if (u.all) o.count = u.all; o.computeBoundingBox(); o.count = n; } box.copy(o.boundingBox); } else { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.copy(o.geometry.boundingBox); }
     c = u.box = { b: box.clone().applyMatrix4(o.matrixWorld), x: e[12], y: e[13], z: e[14], a: e[0] };
   }
   return seesBox(c.b);
 };
-/** Qo'zg'almas to'plam (chiroq, o'rindiq, panjara): har bir donasi alohida tekshiriladi. */
-export function watch(mesh) {
-  const g = mesh.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const n = mesh.count, src = mesh.instanceMatrix.array.slice(), m = new T.Matrix4(), s = new T.Sphere(), at = new Float32Array(n * 4);
-  const place = () => { mesh.updateWorldMatrix(true, false); for (let i = 0; i < n; i++) { s.copy(g.boundingSphere).applyMatrix4(m.fromArray(src, i * 16)).applyMatrix4(mesh.matrixWorld); at.set([s.center.x, s.center.y, s.center.z, s.radius], i * 4); } }; let ready = false;
-  mesh.computeBoundingBox(); mesh.userData.all = n; let seen = n, key = ''; mesh.onBeforeShadow = () => { mesh.count = n; }; mesh.onBeforeRender = () => { mesh.count = seen; };
-  lists.push(() => { if (!ready) { place(); ready = true; } const a = [], b = []; for (let i = 0; i < n; i++) (sees(at[i * 4], at[i * 4 + 1], at[i * 4 + 2], at[i * 4 + 3]) ? a : b).push(i); seen = a.length; const k = a.join(); if (k === key || !seen) return; key = k; [...a, ...b].forEach((q, i) => mesh.instanceMatrix.array.set(src.subarray(q * 16, q * 16 + 16), i * 16)); mesh.instanceMatrix.needsUpdate = true; });
+/** Qo'zg'almas to'plam (chiroq, o'rindiq, panjara, uy qismlari): har bir donasi alohida tekshiriladi. skip(i): hozircha umuman chizilmaydigan nusxa. */
+export function watch(mesh, skip = null) {
+  const g = mesh.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const n = mesh.count, src = mesh.instanceMatrix.array.slice(), m = new T.Matrix4(), s = new T.Sphere(), at = [];
+  const place = () => { mesh.updateWorldMatrix(true, false); for (let i = 0; i < n; i++) { m.fromArray(src, i * 16).premultiply(mesh.matrixWorld); if (skip) { at[i] = g.boundingBox.clone().applyMatrix4(m); continue; } s.copy(g.boundingSphere).applyMatrix4(m); at[i] = [s.center.x, s.center.y, s.center.z, s.radius]; } }; let ready = false;
+  if (!g.boundingBox) g.computeBoundingBox(); mesh.computeBoundingBox(); mesh.computeBoundingSphere(); mesh.userData.all = mesh.userData.seen = n; let seen = n, cast = n, key = ''; mesh.onBeforeShadow = () => { mesh.count = cast; }; mesh.onBeforeRender = () => { mesh.count = seen; };
+  lists.push(() => { if (!ready) { place(); ready = true; } const a = [], b = [], c = []; for (let i = 0; i < n; i++) (skip?.(i) ? c : (skip ? !on || seesBox(at[i]) : sees(...at[i])) ? a : b).push(i); seen = mesh.userData.seen = a.length; cast = n - c.length; const k = `${a}/${c}`; if (k === key) return; key = k; [...a, ...b, ...c].forEach((q, i) => mesh.instanceMatrix.array.set(src.subarray(q * 16, q * 16 + 16), i * 16)); mesh.instanceMatrix.needsUpdate = true; });
 }
 export const vision = {
   get version() { return version; }, get on() { return on; }, set on(v) { on = v; last[0] = NaN; }, eye,

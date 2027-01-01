@@ -3,7 +3,8 @@ import * as T from 'three';
 import { sees } from './vision.js';
 import { canvasTex } from './kit.js';
 import { bytes } from './tex.js';
-const files = import.meta.glob('./avto/*.json', { import: 'default' }), urls = import.meta.glob('./avto/*.webp', { eager: true, query: '?url', import: 'default' });
+import { picture } from './ktx.js';
+const files = import.meta.glob('./avto/*.json', { import: 'default' });
 const LOOK = {
   paint: { roughness: 0.32, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.15 }, metal: { roughness: 0.22, metalness: 0.9 }, rim: { roughness: 0.35, metalness: 0.6 }, matte: { roughness: 0.72 }, lamp: { roughness: 0.25, metalness: 0.1 },
   far: { roughness: 0.4, metalness: 0.15 }, glass: { roughness: 0.03, transparent: true, opacity: 0.55, envMapIntensity: 1.8, depthWrite: false }, lens: { roughness: 0.04, transparent: true, opacity: 0.22, envMapIntensity: 1.6, depthWrite: false },
@@ -34,21 +35,21 @@ function lights(mat, cls, z) {
 export async function buildCars(scene, list) {
   const IDS = [0, 1, 2, 4], D = Object.fromEntries(IDS.map((i) => [i, {}])), get = (set) => Promise.all(IDS.map(async (i) => { D[i][set] = await files[`./avto/avto${i}-${set}.json`](); }));
   await get('far');
-  const loader = new T.TextureLoader(), tex = {}, mats = {}, o = new T.Object3D();
-  const map = (id, k, srgb, two) => (tex[id + k + srgb] ??= (() => { const t = loader.load(urls[`./avto/avto${id}-${k}.webp`]); t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; if (srgb) t.colorSpace = T.SRGBColorSpace; if (two) t.format = T.RGFormat; t.anisotropy = 8; return t; })());
+  const tex = {}, mats = {}, o = new T.Object3D();
+  const map = (id, k, srgb) => (tex[id + k + srgb] ??= picture(`avto/avto${id}-${k}`, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: 8, ...(srgb ? { colorSpace: T.SRGBColorSpace } : {}) }));
   const size = (id) => { const [front, back, low, w] = SIZE[id]; return { front, back, low, w }; };
   const models = SPLIT.map((id, m) => ({ id, m, n: list.filter((c) => c.m === m).length, tint: m === 3 ? [118, 121, 126] : null, size: size(id), lod: {} }));
   const part = (M, set) => {
     M.lod[set] = Object.entries(D[M.id][set]).map(([key, q]) => {
       const [k, b, n, r] = key.split('|'), z = [M.size.front - (M.id === 2 || M.id === 4 ? 0.5 : 0.95), M.size.back + (M.id === 2 || M.id === 4 ? 0.35 : 0.7), M.size.low, 0];
-      const mat = (mats[M.id + key] ??= (() => { const x = new T.MeshPhysicalMaterial({ vertexColors: true, ...LOOK[k], map: b ? map(M.id, b, true) : null, normalMap: n ? map(M.id, n, false, true) : null, ...(r ? { roughnessMap: map(M.id, r), metalnessMap: map(M.id, r), roughness: 1, metalness: 1 } : {}) }); return ['lamp', 'far'].includes(k) || (k === 'paint' && (M.id === 2 || M.id === 4)) ? lights(x, k, z) : x; })());
+      const mat = (mats[M.id + key] ??= (() => { const x = new T.MeshPhysicalMaterial({ vertexColors: true, ...LOOK[k], map: b ? map(M.id, b, true) : null, normalMap: n ? map(M.id, n, false) : null, ...(r ? { roughnessMap: map(M.id, r), metalnessMap: map(M.id, r), roughness: 1, metalness: 1 } : {}) }); return ['lamp', 'far'].includes(k) || (k === 'paint' && (M.id === 2 || M.id === 4)) ? lights(x, k, z) : x; })());
       const g = geometry(q, M.tint && k === 'paint' && !b ? M.tint : null), x = new T.InstancedMesh(g, mat, Math.max(1, M.n)); g.setAttribute('on', new T.InstancedBufferAttribute(new Float32Array(Math.max(1, M.n)), 1));
       x.castShadow = false; x.receiveShadow = true; x.frustumCulled = false; x.count = 0; if (mat.transparent) x.renderOrder = k === 'lens' ? 4 : 3; scene.add(x); return x;
     });
   };
   for (const M of models) part(M, 'far');
   // soyani doim yengil shakl beradi
-  const shade = models.map((M) => M.lod.far.map((f) => { const s = new T.InstancedMesh(f.geometry, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), Math.max(1, M.n)); s.castShadow = s.userData.mover = true; s.frustumCulled = false; s.onBeforeShadow = () => { s.count = s.userData.all ?? 0; }; s.onBeforeRender = () => { s.count = 0; }; // faqat soyada chiziladi
+  const shade = models.map((M) => M.lod.far.map((f) => { const s = new T.InstancedMesh(f.geometry, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), Math.max(1, M.n)); s.castShadow = s.userData.mover = true; s.userData.seen = 0; s.onBeforeShadow = () => { s.count = s.userData.all ?? 0; }; s.onBeforeRender = () => { s.count = 0; }; // faqat soyada chiziladi
     scene.add(s); return s; }));
   // aniqroq shakllar sahna ochilgach orqa fonda yuklanadi, ungacha soddasi ko'rinadi
   const more = async (set) => { await get(set); for (const M of models) part(M, set); };

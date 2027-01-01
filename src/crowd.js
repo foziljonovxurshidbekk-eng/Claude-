@@ -1,8 +1,9 @@
 // ODAMLAR: Microsoft Rocketbox modellari (MIT). Skelet harakati oldindan hisoblangan, uni videokarta bajaradi.
 import * as T from 'three';
+import { picture } from './ktx.js';
 import { sees } from './vision.js';
 import { roomLit } from './kit.js';
-const files = import.meta.glob('./odam/*.json', { import: 'default' }), urls = import.meta.glob('./odam/*.webp', { eager: true, query: '?url', import: 'default' });
+const files = import.meta.glob('./odam/*.json', { import: 'default' });
 export const ADULTS = ['Male_Adult_02', 'Female_Adult_09', 'Male_Adult_08', 'Female_Adult_06', 'Male_Adult_14', 'Female_Adult_14', 'Male_Adult_07', 'Female_Adult_05'], KIDS = ['Male_Child_01', 'Female_Child_02', 'Female_Child_01'];
 const NAMES = [...ADULTS, ...KIDS], BONES = 22, MAX = 24, FAR = 260;
 const bytes = (s) => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return a.buffer; };
@@ -22,7 +23,7 @@ function skinned(mat, pose) {
 
 /** people: [{ who, clip: 'walk'|'idle', phase, x, y, z, a, k, on }] */
 export async function buildCrowd(scene, people) {
-  const loader = new T.TextureLoader(), o = new T.Object3D();
+  const o = new T.Object3D();
   const models = await Promise.all(NAMES.map(async (name) => {
     const d = await files[`./odam/${name}.json`](), W = BONES * 3, rows = d.anim.walk.n + d.anim.idle.n, m = new Float32Array(W * 4 * rows); m.set(new Float32Array(bytes(d.anim.walk.m))); m.set(new Float32Array(bytes(d.anim.idle.m)), d.anim.walk.n * W * 4);
     const pose = new T.DataTexture(m, W, rows, T.RGBAFormat, T.FloatType); pose.needsUpdate = true;
@@ -30,9 +31,9 @@ export async function buildCrowd(scene, people) {
     const an = new T.InstancedBufferAttribute(new Float32Array(MAX * 3), 3), mx = new T.InstancedBufferAttribute(new Float32Array(MAX * 16), 16);
     const parts = Object.entries(d.parts).map(([k, idx]) => {
       const gg = new T.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) gg.setAttribute(n, a); gg.setAttribute('an', an); gg.setIndex(new T.BufferAttribute(new Uint16Array(bytes(idx)), 1));
-      const t = loader.load(urls[`./odam/${name}-${k}.webp`]); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; const cut = k === 'opacity' ? { alphaTest: 0.35, side: T.DoubleSide } : {};
+      const t = picture(`odam/${name}-${k}`, { colorSpace: T.SRGBColorSpace, anisotropy: 4 }); const cut = k === 'opacity' ? { alphaTest: 0.35, side: T.DoubleSide } : {};
       const mesh = new T.InstancedMesh(gg, skinned(roomLit(new T.MeshStandardMaterial({ map: t, roughness: k === 'head' ? 0.6 : 0.85, ...cut })), pose), MAX); mesh.instanceMatrix = mx; mesh.customDepthMaterial = skinned(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: k === 'opacity' ? t : null, ...cut }), pose);
-      mesh.castShadow = mesh.receiveShadow = mesh.userData.mover = true; mesh.frustumCulled = false; mesh.onBeforeShadow = () => { mesh.count = mesh.userData.all ?? 0; }; mesh.onBeforeRender = () => { mesh.count = mesh.userData.seen ?? 0; }; scene.add(mesh); return mesh;
+      mesh.castShadow = mesh.receiveShadow = mesh.userData.mover = true; mesh.userData.seen = 0; mesh.onBeforeShadow = () => { mesh.count = mesh.userData.all ?? 0; }; mesh.onBeforeRender = () => { mesh.count = mesh.userData.seen ?? 0; }; scene.add(mesh); return mesh;
     });
     return { d, an, mx, parts, stride: { walk: d.anim.walk.dist, dur: d.anim.walk.dur, idle: d.anim.idle.dur } };
   }));

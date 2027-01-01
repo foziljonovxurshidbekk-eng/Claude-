@@ -79,7 +79,7 @@ export function buildForest(scene, D) {
         // Soya: saqlanadigan xaritaga faqat yorug'lik o'zgarganda tushadi, shuning uchun kamera ortidagi daraxt ham soya beradi
         const cells = new Map(); for (const t of k.list) { const c = `${t.far}${Math.floor(t.x / 130)},${Math.floor(t.z / 130)}`; if (!cells.has(c)) cells.set(c, []); cells.get(c).push(t); }
         const light = plant(D, k.name, [k.name === 'Buta' ? [70, 5] : k.name === 'Terak' ? [90, 7] : [170, 9]])[0].filter(([, m]) => m.alphaTest > 0), full = k.lv[2], shade = new Map();
-        for (const c of cells.values()) for (const [g, m] of c[0].far ? light : full) { if (!shade.has(m)) shade.set(m, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide, map: m.map, alphaTest: m.alphaTest })); const x = new T.InstancedMesh(g, shade.get(m), c.length); c.forEach((t, i) => { x.instanceMatrix.array.set(t.m, i * 16); }); x.computeBoundingSphere(); x.castShadow = true; x.onBeforeShadow = () => { x.count = c.length; }; x.onBeforeRender = () => { x.count = 0; }; root.add(x); }
+        for (const c of cells.values()) for (const [g, m] of c[0].far ? light : full) { if (!shade.has(m)) shade.set(m, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide, map: m.map, alphaTest: m.alphaTest })); const x = new T.InstancedMesh(g, shade.get(m), c.length); c.forEach((t, i) => { x.instanceMatrix.array.set(t.m, i * 16); }); x.computeBoundingSphere(); x.castShadow = true; x.userData.seen = 0; x.onBeforeShadow = () => { x.count = c.length; }; x.onBeforeRender = () => { x.count = 0; }; root.add(x); }
       }
       makePaper();
     },

@@ -1,6 +1,6 @@
 // UY: tashqi ko'rinish to'liq Blender maketining o'zi (src/maket/bino.json): fasad, tom, do'konlar, brendlar. tools/moslash.py uni chizma o'lchamiga va 5 qavatga keltiradi.
 import * as T from 'three';
-import { splitSides } from './vision.js';
+import { splitSides, watch } from './vision.js';
 import { HOUSE, floorY, floorH } from './plans.js';
 import { BLOCKS } from './data.js';
 import { baked, flat, load, geo, faceted } from './tex.js';
@@ -15,7 +15,7 @@ function windowMat(side) {
   const map = load(`oyna-${side}`, { colorSpace: T.SRGBColorSpace }), m = new T.MeshPhysicalMaterial({ color: '#05070a', roughness: 0.03, ior: 2, envMapIntensity: 1.9, emissive: '#fff', emissiveMap: map });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uN = uN;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float win; varying float vWin;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWin = fract(sin(win * 12.9898 + modelMatrix[3].x * .137) * 43758.5453);');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float win; varying float vWin;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWin = fract(sin(win * 12.9898 + hx * .137) * 43758.5453);').replace('vWin = ', '#ifdef USE_INSTANCING\nfloat hx = instanceMatrix[3].x;\n#else\nfloat hx = modelMatrix[3].x;\n#endif\nvWin = ');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWin; uniform float uN;')
       .replace('#include <emissivemap_fragment>', `vec3 pic = texture2D(emissiveMap, vEmissiveMapUv).rgb; float on = step(vWin, .74);
         vec3 warm = mix(vec3(1.25, .78, .4), vec3(1.2, .88, .58), fract(vWin * 7.));
@@ -77,7 +77,7 @@ const CAP = [[0, 1.2, W, 14], ...HALF, ...HALF.map(([x, z, w, d]) => [W - x - w,
 export function buildBlocks(scene, units) {
   const blocks = new Map(), pickers = [], pickMat = new T.MeshBasicMaterial(), proto = shell(); splitSides(proto); const capMat = baked('kanal_beton', 6, { color: '#d6d8da' });
   for (const b of BLOCKS) {
-    const body = proto.clone(); body.position.set(b.x, 0, b.z); scene.add(body);
+    const body = proto.clone(); body.position.set(b.x, 0, b.z); body.visible = false; scene.add(body); // faqat shu uy qirqilganda ko'rinadi
     const cap = new T.Group(); for (const [x, z, w, d] of CAP) { const m = new T.Mesh(faceted(new T.BoxGeometry(w, 0.16, d)), capMat); m.position.set(x + w / 2, -0.09, z + d / 2); m.receiveShadow = true; cap.add(m); } cap.visible = false;
     // ichki qism chizma koordinatasida (180° burilgan)
     const root = new T.Group(); root.position.set(b.x, 0, b.z); root.rotation.y = Math.PI;
@@ -89,5 +89,7 @@ export function buildBlocks(scene, units) {
     }
     scene.add(root); root.updateMatrixWorld(true); blocks.set(b.id, { ...b, root, inner, body, cap });
   }
+  // Olti uy bir xil: har qismi olti marta emas, bitta buyruqda chiziladi. Qirqilayotgan uy vaqtincha o'z nusxasiga (body) almashadi.
+  for (const m of proto.children) { const q = new T.InstancedMesh(m.geometry, m.material, BLOCKS.length); m.updateMatrix(); BLOCKS.forEach((b, i) => q.setMatrixAt(i, new T.Matrix4().makeTranslation(b.x, 0, b.z).multiply(m.matrix))); q.castShadow = m.castShadow; q.receiveShadow = true; q.renderOrder = m.renderOrder; scene.add(q); watch(q, (i) => blocks.get(BLOCKS[i].id).body.visible); }
   return { blocks, pickers };
 }
