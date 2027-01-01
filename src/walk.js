@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { walkMap } from './path.js';
 import { parkedCars } from './parking.js';
-export const EYE = { street: 1.78, room: 1.62 };
+export const EYE = { street: 1.66, room: 1.55 };
 export const AREA = { x: [-172, 214], z: [-46, 50.4] }; // narigi trotuardan kanal bo'yigacha
 const CARS = parkedCars(), CAR = 1.75; // turgan mashinalar ichidan o'tilmaydi
 const HX = 25.9, HZ = 9.9, SPEED = { street: 4, room: 1.7 };

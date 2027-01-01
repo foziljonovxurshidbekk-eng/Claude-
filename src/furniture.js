@@ -80,13 +80,13 @@ const make = {
   dresser(m, p, l = 1.4) { m('dresser', 0, 0, 0, 0, [l / 1.605, 1, 0.85]); m('plant2', l / 2 - 0.24, 0.81, 0, 0, 0.45); },
   chest(m, p, l = 1.4) { m('dresser', 0, 0, 0, 0, [l / 1.605, 1, 0.85]); },
   sofa(m, p, l = 1.95) { m('sofa', 0, 0, 0, 0, [l / 2.01, 0.96, 0.9]); },
-  corner(m, p, l = 2.65, side = 1, d = 1.75) { m('corner', 0, 0, 0, 0, [(side * l) / 2.3, 1, d / 1.6]); }, // G shaklidagi divan
+  corner(m, p, l = 2.3, side = 1, d = 1.6) { m('corner', 0, 0, 0, 0, [(side * l) / 2.3, 0.93, d / 1.6]); }, // G shaklidagi divan
   panel(m, p, l = 2.6) { p(X.wood, bx(l, 1.15, 0.15), 0, 0.575, 0); },
   arm(m) { m('arm', 0, 0, 0, 0, 0.95); }, arm2(m) { m('arm2', 0, 0, 0); },
   tv(m, p, l = 1.4) { m('tvstand', 0, 0, 0, 0, [l / 1.351, 0.85, 0.76]); m('tv', 0, 0.68, -0.12, 0, 1.15); },
   tvwall(m) { m('tv', 0, 0.95, 0, 0, 1.15); },
-  rug(m, p, l = 2.4) { p(X.rug, new T.PlaneGeometry(l, l * 0.68).rotateX(-Math.PI / 2), 0, 0.022, 0); m('coffee', 0, 0.01, 0, 0, [0.78, 0.85, 0.72]); },
-  bookcase(m, p) { m('bookcase', 0, 0, 0, 0, [1, 0.98, 0.9]); p(X.white, bx(0.9, HT - 2.18, 0.28), 0, (HT + 2.18) / 2, -0.005); },
+  rug(m, p, l = 2.4) { p(X.rug, new T.PlaneGeometry(l, l * 0.68).rotateX(-Math.PI / 2), 0, 0.022, 0); m('coffee', 0, 0.01, 0, 0, [0.72, 0.85, 0.68]); },
+  bookcase(m) { m('bookcase', 0, 0, 0, 0, [0.95, 0.91, 0.9]); },
   table(m, p, l = 1.4, n = 4) { // n: stullar soni; stol orqasi (-z) devorga
     m('table', 0, 0, 0, 0, [l / 1.5, 1, 1.05]); const at = l / 4 + 0.02, front = [[-at, 0.5, 180], [at, 0.5, 180]], ends = [[l / 2 + 0.2, 0, -90], [-l / 2 - 0.2, 0, 90]];
     for (const [x, z, a] of n === 5 ? [[0, 0.46, 180], ...ends] : [...front, ...ends].slice(0, n)) m('chair', x, 0, z, a); m('apples', 0, 0.75, -0.08, 0, 0.8);
