@@ -33,12 +33,14 @@ export function buildCamera({ camera, renderer, post, houses, life, walk }) {
   const keys = new Set(), eu = new T.Euler(0, 0, 0, 'YXZ'), vel = new T.Vector3(), want = new T.Vector3(), v = new T.Vector3(); let gy = 0, gp = 0, push = [0, 0], lift = 0, ly = 0, lp = 0, hx = 0, hy = 0, tick = 0, busy = false, rec = null, want1 = 10, tone = 0;
   const small = document.createElement('canvas'); small.width = 24; small.height = 16; const pen = small.getContext('2d', { willReadFrequently: true });
   const c = {
-    on: false, fly: false, video: false, tall: false, grid: false, big: false, rolling: false, arm: false, target: null, box: null, mm: 24, f: 8, focus: 10, ev: 0, auto: { f: true, focus: true, ev: true }, yaw: 0, pitch: 0, moving: false, last: null, error: '', film: null,
+    on: false, fly: false, video: false, tall: false, grid: false, big: false, rolling: false, arm: false, target: null, box: null, mm: 24, f: 8, focus: 10, ev: 0, auto: { f: true, focus: true, ev: true }, yaw: 0, pitch: 0, moving: false, last: null, error: '', film: null, speed: 1,
     get recording() { return !!(rec || c.film); }, get seconds() { return rec ? (performance.now() - rec.t) / 1000 : c.film?.seconds ?? 0; }, get aspect() { return ratio(c.video, c.tall); }, get size() { const L = c.big ? 3840 : 1920, S = c.big ? 2160 : 1080; return c.tall ? [S, L] : [L, S]; },
     /** fly: erkin uchish; aks holda avvalgi harakat (yurish yoki aylanish) qoladi, faqat optika ishlaydi. */
     start(fly) { c.on = walk.steady = true; c.fly = fly; c.error = ''; c.target = c.box = null; c.arm = false; eu.setFromQuaternion(camera.quaternion); gy = c.yaw = eu.y; gp = c.pitch = eu.x; vel.set(0, 0, 0); ly = lp = hx = hy = 0; tone = 0; c.optics(); },
     stop() { if (rec) rec.r.stop(); if (c.film) c.cut().catch(() => {}); c.on = c.fly = walk.steady = false; c.target = c.box = null; c.release(); post.lens.active = false; },
     optics() { camera.fov = fovOf(c.mm, c.aspect); camera.aspect = c.aspect; camera.updateProjectionMatrix(); Object.assign(post.lens, { active: true, mm: c.mm, N: c.f, focus: c.focus, sensor: sensorH(c.aspect) }); },
+    /** Dron tezligi: 0.1 (juda sekin, kino uchun) – 3 barobar. */
+    setSpeed(x) { c.speed = Math.round(clamp(x, 0.1, 3) * 100) / 100; try { localStorage.setItem('dron-tezlik', c.speed); } catch { /* xotira yopiq */ } },
     setMM(x) { c.mm = clamp(x, ...MM); }, setF(x) { c.f = x; c.auto.f = false; }, setEV(x) { c.ev = clamp(x, -3, 3); c.auto.ev = false; }, setFocus(x) { want1 = c.focus = clamp(x, 0.3, 500); c.auto.focus = false; },
     allAuto() { Object.assign(c.auto, { f: true, focus: true, ev: true }); }, get isAuto() { return c.auto.f && c.auto.focus && c.auto.ev; },
     /** Kadrdagi nuqtaga fokus: x, y 0..1 (y pastdan). */
@@ -63,7 +65,7 @@ export function buildCamera({ camera, renderer, post, houses, life, walk }) {
       // stabilizator: kamera buyruqni silliq quvib boradi, ufq doim tekis. Video yozilayotganda yumshoqroq
       if (head) { const s = 1 - Math.exp(-dt * (c.recording ? 4.5 : 12)); gy += wrap(head.yaw - gy) * s; gp += (head.pitch - gp) * s; camera.quaternion.setFromEuler(eu.set(gp, gy, 0)); }
       if (c.fly) {
-        const run = keys.has('run') ? 3 : 1, top = clamp(camera.position.y * 0.45, 5, 45) * run, f = keys.has('f') - keys.has('b') + push[0], r = keys.has('r') - keys.has('l') + push[1], u = keys.has('u') - keys.has('d') + lift, s = Math.sin(c.yaw), o = Math.cos(c.yaw); want.set(-s * f + o * r, u * 0.7, -o * f - s * r).clampLength(0, 1).multiplyScalar(top);
+        const run = keys.has('run') ? 3 : 1, top = clamp(camera.position.y * 0.45, 5, 45) * run * c.speed, f = keys.has('f') - keys.has('b') + push[0], r = keys.has('r') - keys.has('l') + push[1], u = keys.has('u') - keys.has('d') + lift, s = Math.sin(c.yaw), o = Math.cos(c.yaw); want.set(-s * f + o * r, u * 0.7, -o * f - s * r).clampLength(0, 1).multiplyScalar(top);
         vel.lerp(want, 1 - Math.exp(-dt * (c.recording ? 1.7 : 2.6))); // sekin tezlashadi va suzib to'xtaydi
         brake(camera.position, vel); camera.position.addScaledVector(vel, dt); v.copy(camera.position); keepOut(camera.position, houses); for (const a of ['x', 'y', 'z']) if (Math.abs(v[a] - camera.position[a]) > 1e-6) vel[a] = 0; // devorga yopishmaydi, yonidan sirg'aladi
       }
@@ -95,5 +97,6 @@ export function buildCamera({ camera, renderer, post, houses, life, walk }) {
     /** Kompyuterda fayl yuklanadi; telefonda ulashish oynasi ochiladi (rasmni galereyaga saqlash uchun). */
     async save() { const l = c.last; if (!l) return; const file = new File([l.blob], l.name, { type: l.blob.type }); if (document.body.classList.contains('touch') && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } } const a = document.createElement('a'); a.href = l.url; a.download = l.name; a.click(); },
   };
+  try { const s = +localStorage.getItem('dron-tezlik'); if (s) c.speed = clamp(s, 0.1, 3); } catch { /* xotira yopiq */ }
   return c;
 }

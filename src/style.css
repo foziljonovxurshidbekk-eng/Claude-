@@ -93,3 +93,4 @@ dialog svg { width:100%; max-height:74dvh } dialog svg .w { fill:#1d2226 } dialo
 @media (max-width:520px) { #cam footer { height:160px } #cam .more { order:3; flex:0 0 100%; justify-content:center; gap:14px } #cam .set { bottom:176px; flex-wrap:wrap; gap:4px 16px } #cam .set>div { flex:0 0 100%; order:3 } .touch .lift { bottom:190px } .cam.touch.flying #stick,.cam.touch.walk #stick { bottom:186px } .cam #sky { bottom:176px } }
 @media (min-width:900px) and (max-width:1180px) { #cam footer { gap:8px } #cam .vals { gap:0 } #cam .vals button:not(.pill) { min-width:0; padding:0 8px } #cam .seg button { padding:0 12px } #cam .vals .pill { margin-left:4px } #cam .round i { width:38px } }
 .dial.cam.touch #stick,.dial .lift { display:none!important }
+@media (max-width:520px) { #cam .vals small { font-size:12px } #cam .vals b { font-size:14px } #cam .vals button:not(.pill) { padding:0 2px } #cam .vals .pill { margin-left:2px; padding:0 11px } }
