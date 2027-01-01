@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fovOf, blurMM, sensorH } from './src/dof.js';
+import { ratio, frameIn, keepOut, autoStop, aimAt, STOPS } from './src/camera.js';
+const near = (a, b, e) => assert.ok(Math.abs(a - b) < e, `${a} ≠ ${b}`);
+test('ko\'rish burchagi haqiqiy to\'liq kadr obyektivlariniki', () => { near(fovOf(50, 1.5), 26.99, 0.05); near(fovOf(16, 1.5), 73.74, 0.05); near(fovOf(135, 1.5), 10.16, 0.05); near(fovOf(50, 1 / 1.5), 39.6, 0.05); near(sensorH(16 / 9), 20.25, 1e-9); });
+test('xiralik: fokusda nol, ochiq diafragma va uzun obyektivda katta', () => { assert.equal(blurMM(50, 1.4, 5, 5), 0); assert.ok(blurMM(50, 1.2, 5, 50) > blurMM(50, 8, 5, 50) * 6); assert.ok(blurMM(135, 2.8, 5, 50) > blurMM(35, 2.8, 5, 50) * 10); near(blurMM(50, 2, 5, 1e6), 2500 / 2 / 4950, 1e-3); });
+test('kadr ekranga sig\'adi, nisbati saqlanadi, tugmalar joyiga kirmaydi', () => { for (const [w, h] of [[1920, 1080], [1280, 720], [3840, 2160], [390, 844], [820, 1180]]) for (const v of [true, false]) for (const t of [true, false]) { const a = ratio(v, t), f = frameIn(w, h, a); near(f.w / f.h, a, 0.02); assert.ok(f.x >= 0 && f.y >= 6 && f.x + f.w <= w && f.y + f.h <= h - 76 && f.w > 150, JSON.stringify([w, h, v, t, f])); } });
+test('dron uy ichiga, yerga va hududdan tashqariga chiqmaydi', () => { const H = [{ x: 0, z: 0 }], inside = (p) => Math.abs(p.x) < 26 && Math.abs(p.z) < 9.5 && p.y < 18.9; for (let i = 0; i < 400; i++) { const p = keepOut({ x: Math.sin(i) * 300, y: Math.cos(i * 1.7) * 160, z: Math.sin(i * 2.3) * 14 }, H); assert.ok(!inside(p) && p.y >= 0.35 && p.x >= -185 && p.x <= 225); } });
+test('avto diafragma mavjud qiymatlardan', () => { for (const mm of [16, 50, 135]) for (const d of [1, 10, 100]) for (const n of [0, 1]) for (const r of [true, false]) assert.ok(STOPS.includes(autoStop(mm, d, n, r))); });
+
+import { poseAt, shutters } from './src/film.js';
+import * as T from 'three';
+test('kuzatuv: kamera nishonga aniq qaraydi', () => { const c = new T.PerspectiveCamera(); c.position.set(10, 6, -3); const t = new T.Vector3(-20, 2, 30), [y, p] = aimAt(c.position, t); c.quaternion.setFromEuler(new T.Euler(p, y, 0, 'YXZ')); c.updateMatrixWorld(); const v = t.clone().applyMatrix4(c.matrixWorldInverse); near(v.x, 0, 1e-6); near(v.y, 0, 1e-6); assert.ok(v.z < 0); });
+test('video: yozilgan harakat silliqlanadi va yo\'lidan chiqmaydi', () => { const take = Array.from({ length: 121 }, (_, i) => ({ t: i / 60, p: new T.Vector3(i / 10 + (i % 2) * 0.05, 5, 0), q: new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), i / 120), mm: 35, f: 4, focus: 9, ev: 0, life: null })); const a = poseAt(take, 1); near(a.p.x, 6, 0.06); near(a.p.y, 5, 1e-9); near(a.mm, 35, 1e-9); near(2 * Math.asin(a.q.y), 0.5, 0.01); let last = poseAt(take, 0.5).p.x; for (let t = 0.52; t < 1.5; t += 0.02) { const x = poseAt(take, t).p.x; assert.ok(x > last); last = x; } assert.equal(shutters(a, a, 40, 1080), 1); const b = poseAt(take, 1.0167); assert.ok(shutters(a, b, 40, 1080) >= 3); });

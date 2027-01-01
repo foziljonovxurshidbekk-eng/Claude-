@@ -1,6 +1,7 @@
 // TABIAT: barg, po'stloq va yer — real suratlardan (ez-tree, MIT). Daraxt shaklini tools/daraxt.mjs tayyorlaydi
 import * as T from 'three';
 import { load, geo, bytes } from './tex.js';
+import { sunDir } from './light.js';
 
 export const snowU = { value: 0 };
 export const NOISE = `float nh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -23,8 +24,16 @@ export function patch(m, body, uniforms = {}, extra = '') {
 
 // --- barglar
 /** Barg yaltiramaydi: quyoshga qarab turganda oqarib ketmaydi. O'rniga nur bargdan o'tib, o'z yashilida biroz yorishadi; juda yorug' joyi rangini yo'qotmaydi. */
-export const leafLight = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-    { float dry=1.-snowU; reflectedLight.directSpecular*=.04; reflectedLight.indirectSpecular*=mix(.5,.12,dry);
+export const leafLight = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+    float leafThin = 1.; // 1: toj cheti, nur o'tadi; 0: qalin joyi
+    void RE_Direct_Leaf(const in IncidentLight l, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in PhysicalMaterial m, inout ReflectedLight r) {
+      RE_Direct_Physical(l, p, n, v, cn, m, r);
+      float nl = dot(n, l.direction), ph = pow(max(dot(-v, l.direction), 0.), 4.); // orqadan tushgan quyosh bargdan o'tib, uni sarg'ish yashil qilib yoritadi
+      r.directDiffuse += l.color * m.diffuseColor * vec3(1.45, 1.4, .42) * (clamp(.45 - nl, 0., 1.) * (.13 + .2 * ph)) * leafThin * (1. - snowU);
+    }
+    #undef RE_Direct
+    #define RE_Direct RE_Direct_Leaf`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    { float dry=1.-snowU; reflectedLight.directSpecular*=.04; reflectedLight.indirectDiffuse*=mix(1.,1.7,dry); reflectedLight.indirectSpecular*=mix(.5,.12,dry);
       #ifdef USE_FOG
       reflectedLight.directDiffuse*=1.+vec3(.34,.3,.12)*dry*pow(max(dot(normalize(vFogW),hazeS.xyz),0.),3.);
       #endif
@@ -35,7 +44,12 @@ export const leafMat = (name, color) => {
   // uzoqda barglar yo'qolib ketmasin: kichik mip'da shaffoflik kuchaytiriladi. Har daraxt rangi biroz farq qiladi. Qor ustki yuzaga tushadi
   patch(m, `{ vec2 q=fwidth(vMapUv)*512.; diffuseColor.a*=1.+max(0.,log2(max(q.x,q.y)))*.32; float v=nn(vW.xz*.11+4.)+.35*nn(vW.xz*1.3); diffuseColor.rgb*=mix(vec3(.92,.96,.78),vec3(1.18,1.1,.88),v/1.35); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.93),snowU*smoothstep(.25,.7,nn(vW.xz*3.+vW.y*2.))*.85); }`);
   // Normal doim tojdan tashqariga qaraydi: orqasi ko'ringan barg teskari ag'darilib qorayib qolmaydi
-  const base = m.onBeforeCompile; m.onBeforeCompile = (s) => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal*=faceDirection;'); leafLight(s); };
+  const base = m.onBeforeCompile; m.onBeforeCompile = (s) => { base(s); s.uniforms.sunD = { value: sunDir };
+    // Har barg tutami o'zicha qiyshaygan, rangi va toj ichidagi chuqurligi har xil: quyosh oralab o'tadi, toj yassi dog' bo'lib qolmaydi
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 sunD; varying float vLeaf;\nfloat lh(float n){ return fract(sin(n*12.9898)*43758.5453); }')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nfloat lk=float(gl_VertexID/4); vLeaf=lh(lk+3.1); objectNormal=normalize(objectNormal+(vec3(lh(lk),lh(lk+.37),lh(lk+.71))-.5)*1.1);')
+      .replace('#include <shadowmap_vertex>', '#ifdef USE_SHADOWMAP\nworldPosition.xyz+=sunD.xyz*(.1+2.3*vLeaf*vLeaf);\n#endif\n#include <shadowmap_vertex>');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLeaf;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=mix(vec3(.74,.8,.8),vec3(1.24,1.18,1.02),vLeaf);'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal*=faceDirection;'); leafLight(s); };
   return m;
 };
 export const LEAF = [['barg_ash', '#b3b8a6'], ['barg_oak', '#a3ad9a'], ['barg_terak', '#a9b3a0'], ['barg_ash', '#8f9c88']];

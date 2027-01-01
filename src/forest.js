@@ -63,7 +63,7 @@ export function buildForest(scene, D) {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D rgbT,nrmT; uniform float snowU; varying vec2 vC; varying vec3 bR,bU,bD,vW; varying float vD;\n${NOISE}`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nvec4 pc=texture2D(rgbT,vC); { vec2 q=fwidth(vC)*vec2(${CELL * VIEWS.length}.,${CELL * KIND.length}.); if(pc.a*(1.+max(0.,log2(max(q.x,q.y)))*.3)<.42) discard; ${DITHER} if(dz>=(vD-1.+${BAND})/${2 * BAND}) discard; }`)
         .replace('#include <color_fragment>', 'pc.rgb/=max(pc.a,.4); { float v=nn(vW.xz*.11+4.)+.35*nn(vW.xz*1.3); diffuseColor.rgb=pc.rgb*pc.rgb*mix(vec3(.92,.96,.78),vec3(1.18,1.1,.88),v/1.35); }')
-        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n{ vec4 nt=texture2D(nrmT,vC); vec3 q=nt.xyz/max(nt.a,.05)*2.-1.; vec3 wq=normalize(bR*q.x+bU*q.y+bD*q.z); normal=normalize((viewMatrix*vec4(wq,0.)).xyz); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.93),snowU*smoothstep(-.1,.6,wq.y)*.85); }'); leafLight(s);
+        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n{ vec4 nt=texture2D(nrmT,vC); vec3 q=nt.xyz/max(nt.a,.05)*2.-1.; vec3 wq=normalize(bR*q.x+bU*q.y+bD*q.z); normal=normalize((viewMatrix*vec4(wq,0.)).xyz); leafThin=mix(1.,.12,smoothstep(.25,.85,q.z+(nn(vC*vec2(190.,230.))-.5)*.9)); diffuseColor.rgb*=.8+.42*nn(vC*vec2(260.,310.)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.93),snowU*smoothstep(-.1,.6,wq.y)*.85); }'); leafLight(s);
     };
     paper = new T.Mesh(g, m); paper.frustumCulled = false; paper.receiveShadow = true; paper.name = "qog'oz"; root.add(paper);
   }

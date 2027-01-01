@@ -18,6 +18,7 @@
   "homepage": "https://github.com/foziljonovxurshidbekk-eng/Claude-#readme",
   "dependencies": {
     "@fontsource-variable/geologica": "^6.0.2",
+    "mp4-muxer": "^5.2.2",
     "n8ao": "^2.1.2",
     "three": "^0.188.0"
   },

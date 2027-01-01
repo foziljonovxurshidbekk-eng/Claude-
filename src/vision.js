@@ -55,7 +55,8 @@ function seesBox(b, own) {
 // three.js ning o'z tekshiruviga ulanadi: asosiy kamera uchun aniqroq, soya xaritalari uchun avvalgidek
 const main = (f) => [0, 2].every((k) => { const a = f.planes[k], b = fr.planes[k]; return Math.abs(a.constant - b.constant) < 1e-3 && a.normal.distanceToSquared(b.normal) < 1e-8; });
 const base = T.Frustum.prototype.intersectsObject;
-T.Frustum.prototype.intersectsObject = function (o) {
+T.Frustum.prototype.intersectsObject = function (o) { const ok = check.call(this, o); if (ok && home && o.isMesh && main(this)) o.userData.last = clock; return ok; };
+function check(o) {
   const u = o.userData; if (u.seen !== undefined) { if (main(this)) return u.seen > 0; if (u.mover) return true; } // kadrda bitta ham nusxasi yo'q to'plam videokartaga umuman yuborilmaydi
   if (!base.call(this, o)) return false; if (!on || !o.isMesh || !main(this)) return true;
   const e = o.matrixWorld.elements; let c = u.box; if (!c || c.x !== e[12] || c.y !== e[13] || c.z !== e[14] || c.a !== e[0]) {
@@ -63,7 +64,20 @@ T.Frustum.prototype.intersectsObject = function (o) {
     c = u.box = { b: box.clone().applyMatrix4(o.matrixWorld), x: e[12], y: e[13], z: e[14], a: e[0] };
   }
   return seesBox(c.b, u.own);
-};
+}
+let clock = 0;
+/** Xonada turganda 20 soniyadan beri ko'rinmagan shakl va rasmlar videoxotiradan chiqariladi. Yana ko'ringanda three.js ularni o'zi qayta yuklaydi (asl nusxasi oddiy xotirada). */
+export function release(scene, now) {
+  clock = now; if (!home || !on) return 0; const keepG = new Set(), keepT = new Set(), G = new Set(), X = new Set(), maps = (m) => Object.values(m).filter((t) => t?.isCompressedTexture);
+  scene.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return; const u = o.userData; u.last ??= now; let inside = false; for (let p = o; p; p = p.parent) if (p === home.holder) inside = true;
+    const live = inside || u.mover || (o.frustumCulled === false ? o.visible && o.count !== 0 : now - u.last < 20), mats = [o.material].flat();
+    (live ? keepG : G).add(o.geometry); for (const m of mats) for (const t of maps(m)) (live ? keepT : X).add(t);
+  });
+  let n = 0; for (const g of G) if (!keepG.has(g) && !gone.has(g)) { g.dispose(); gone.add(g); n++; } for (const t of X) if (!keepT.has(t) && !gone.has(t)) { t.dispose(); gone.add(t); n++; }
+  for (const q of gone) if (keepG.has(q) || keepT.has(q)) gone.delete(q); return n;
+}
+const gone = new Set();
 /** Qo'zg'almas to'plam (chiroq, o'rindiq, panjara, uy qismlari): har bir donasi alohida tekshiriladi. skip(i): hozircha umuman chizilmaydigan nusxa. */
 export function watch(mesh, skip = null) {
   const g = mesh.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const n = mesh.count, src = mesh.instanceMatrix.array.slice(), m = new T.Matrix4(), s = new T.Sphere(), at = [];
@@ -75,7 +89,7 @@ export const vision = {
   get version() { return version; }, get on() { return on; }, set on(v) { on = v; last[0] = NaN; }, eye,
   setup(b) { blocks = b; on = true; },
   /** Xona ichidagi ko'rinish: { group, plan, tall } yoki null. */
-  indoor(h) { home = h; spot = null; gates = rooms = cells = null; last[0] = NaN; h?.holder.traverse((m) => { if (m.isMesh) m.userData.own = m.userData.room ?? -1; }); },
+  indoor(h) { home = h; gone.clear(); spot = null; gates = rooms = cells = null; last[0] = NaN; h?.holder.traverse((m) => { if (m.isMesh) m.userData.own = m.userData.room ?? -1; }); },
   /** Tashqari umuman ko'rinadimi (osmon, tuman nuri, harakatdagi soyalar uchun). */
   get outside() { return !on || !gates || open.length > 0; }, get gates() { return gates && open.length; }, get rooms() { return rooms; },
   /** Kamera yoki qirqim o'zgarsa qayta hisoblanadi. */
