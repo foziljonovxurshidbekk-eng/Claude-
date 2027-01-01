@@ -149,7 +149,7 @@ export function joinFurniture(items, paint = true) {
 }
 
 /** Xonadon mebeli: bir materialdagi hamma detallar bitta shaklga yig'iladi (tez chizilishi uchun). */
-export function furnish(plan, light = false) {
+export function furnish(plan, light = false, tall = 0) {
   const g = new T.Group(), boxes = (g.userData.boxes = []), b3 = new T.Box3(), by = new Map(), o = new T.Object3D(), c = new T.Object3D(); o.add(c);
   const one = (t, x, z, a, l, n, y0 = 0.015) => {
     if (!ready) return; // hali yuklanmoqda: kelishi bilan main.js xonadonni qayta yig'adi
@@ -157,7 +157,7 @@ export function furnish(plan, light = false) {
     const at = (px, py, pz, ry, s) => { o.position.set(x, y0, z); o.rotation.y = T.MathUtils.degToRad(a); c.position.set(px, py, pz); c.rotation.set(0, T.MathUtils.degToRad(ry), 0); Array.isArray(s) ? c.scale.set(...s) : c.scale.setScalar(s); o.updateMatrixWorld(true); };
     const m = (id, px, py, pz, ry = 0, s = 1) => { at(px, py, pz, ry, s); for (const [mat, geo] of model(id)) put(mat, geo); };
     const p = (mat, geo, px, py, pz) => { at(px, py, pz, 0, 1); put(mat, geo); };
-    if (t === 'curtain') { p(CURTAIN, drape(l), 0, 0, 0); return; }
+    if (t === 'curtain') { p(CURTAIN, drape(l, tall ? tall - 0.03 : undefined), 0, 0, 0); return; }
     make[t](m, p, l, n); if (!SOFT.has(t)) boxes.push([area.min.x, area.min.z, area.max.x - area.min.x, area.max.z - area.min.z]);
     if (t === 'rug') { const w = Math.abs(a) % 180 === 90 ? [0.6, 1.08] : [1.08, 0.6]; boxes.push([x - w[0] / 2, z - w[1] / 2, ...w]); }
   };

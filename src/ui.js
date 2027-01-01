@@ -8,6 +8,8 @@ import i_next from 'lucide-static/icons/chevron-right.svg?raw';
 import i_list from 'lucide-static/icons/layout-grid.svg?raw';
 import i_full from 'lucide-static/icons/maximize.svg?raw';
 import i_unfull from 'lucide-static/icons/minimize.svg?raw';
+import i_walk from 'lucide-static/icons/person-walking.svg?raw';
+import i_out from 'lucide-static/icons/log-out.svg?raw';
 import i_x from 'lucide-static/icons/x.svg?raw';
 import i_furniture from 'lucide-static/icons/armchair.svg?raw';
 import i_names from 'lucide-static/icons/tag.svg?raw';
@@ -25,7 +27,7 @@ import i_rain from 'lucide-static/icons/cloud-rain.svg?raw';
 import i_snow from 'lucide-static/icons/snowflake.svg?raw';
 
 
-const I = Object.fromEntries(Object.entries({ back: i_back, prev: i_prev, next: i_next, list: i_list, full: i_full, unfull: i_unfull, x: i_x, furniture: i_furniture, names: i_names, dims: i_dims, rotate: i_rotate, drawing: i_drawing, info: i_info, morning: i_morning, day: i_day, evening: i_evening, night: i_night, clear: i_clear, cloudy: i_cloudy, rain: i_rain, snow: i_snow }).map(([k, v]) => [k, v.replace(/<!--[\s\S]*?-->/, '').replace('stroke-width="2"', 'stroke-width="1.5" aria-hidden="true"')]));
+const I = Object.fromEntries(Object.entries({ back: i_back, prev: i_prev, next: i_next, list: i_list, full: i_full, unfull: i_unfull, walk: i_walk, out: i_out, x: i_x, furniture: i_furniture, names: i_names, dims: i_dims, rotate: i_rotate, drawing: i_drawing, info: i_info, morning: i_morning, day: i_day, evening: i_evening, night: i_night, clear: i_clear, cloudy: i_cloudy, rain: i_rain, snow: i_snow }).map(([k, v]) => [k, v.replace(/<!--[\s\S]*?-->/, '').replace('stroke-width="2"', 'stroke-width="1.5" aria-hidden="true"')]));
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /** Oʻzbek lotin imlosi: oʻ, gʻ va tutuq belgisi toʻgʻri harf bilan. */
@@ -39,7 +41,8 @@ export function mountUI(app) {
   let last = null, seen = null, shown = 1, sec = 'A'; // shaxmatkada ko'rsatilgan blok
 
   const back = () => {
-    if (s.view === 'unit') app.openFloor(s.block, s.floor);
+    if (app.walk.on) app.pov(false);
+    else if (s.view === 'unit') app.openFloor(s.block, s.floor);
     else if (s.view === 'floor') app.openBlock(s.block);
     else if (s.view === 'block') app.home();
   };
@@ -61,24 +64,28 @@ export function mountUI(app) {
     const u = s.unit, f = s.filter; if (dock === 'info' && !u) dock = null;
     document.body.classList.toggle('dark', env.time === 'night'); document.body.classList.toggle('docked', !!dock);
 
-    const path = [btn('home', esc(PROJECT.name), null)];
+    const w = app.walk, path = [btn('home', esc(PROJECT.name), null)];
     if (s.block) path.push(btn(`block:${s.block}`, `${s.block}-uy`, null));
     if (s.floor) path.push(btn(`floor:${s.block}:${s.floor}`, `${s.floor}-qavat`, null));
-    $('top').innerHTML = uz(`${s.view === 'site' ? '' : only('back', I.back, 'Orqaga')}<nav aria-label="Joylashuv">${path.join('')}</nav>
+    $('top').innerHTML = uz(`${s.view === 'site' && !w.on ? '' : only('back', I.back, 'Orqaga')}<nav aria-label="Joylashuv">${path.join('')}</nav>
       <div>${only('dock:list', I.list, 'Xonadonlar', dock === 'list')}${only('sky', env.weather === 'clear' ? I[env.time] : I[env.weather], 'Kun vaqti va ob-havo', sky)}${document.fullscreenEnabled ? only('full', document.fullscreenElement ? I.unfull : I.full, "To'liq ekran") : ''}</div>`);
 
-    floors.hidden = !s.block; floors.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.f === s.floor));
+    floors.hidden = !s.block || w.on; floors.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.f === s.floor));
 
     let head, facts, tools;
-    if (u) {
+    if (w.on) {
+      const leave = round('pov', I.out, 'Chiqish');
+      head = `<h1>${u ? esc(uName(u)) : s.block ? `${s.block}-uy` : esc(PROJECT.name)}</h1><p>${u ? 'Surib qarang, polga bosib yuring' : 'Surib qarang, yerga bosib yuring'}</p>`; facts = '';
+      tools = (w.kind === 'street' ? [['road', "Ko'cha"], ['yard', 'Hovli'], ['canal', "Kanal bo'yi"]].map(([k, l]) => btn(`place:${k}`, l, w.place === k, 'class="pill"')) : w.stops.map((n, i) => btn(`stand:${i}`, esc(n), w.at === i, 'class="pill"'))).join('') + (u ? round('t:furniture', I.furniture, 'Mebel', s.furniture) : '') + leave;
+    } else if (u) {
       head = `<h1>${esc(uName(u))}</h1><p>${u.rooms ? `<span>${u.rooms} xonali</span>` : ''}${status(u)}</p>`;
       facts = `<div><b>${u.area.toFixed(1)} m²</b><p>umumiy maydon</p></div><div><b>${money(u.price)} so'm</b><p>${PROJECT.demo ? 'shartli narx' : 'narxi'}</p></div>`;
-      tools = round('t:furniture', I.furniture, 'Mebel', s.furniture) + round('t:names', I.names, 'Nomlar', s.names) + round('t:dims', I.dims, "O'lcham", s.dims) + round('t:rotate', I.rotate, 'Aylanish', s.rotate) + round('drawing', I.drawing, 'Chizma') + round('dock:info', I.info, 'Batafsil', dock === 'info');
+      tools = round('t:furniture', I.furniture, 'Mebel', s.furniture) + round('t:names', I.names, 'Nomlar', s.names) + round('t:dims', I.dims, "O'lcham", s.dims) + round('t:rotate', I.rotate, 'Aylanish', s.rotate) + round('pov', I.walk, 'Yurish') + round('drawing', I.drawing, 'Chizma') + round('dock:info', I.info, 'Batafsil', dock === 'info');
     } else {
       const mine = units.filter((q) => (!s.block || q.block === s.block) && (!s.floor || q.floor === s.floor)), free = mine.filter((q) => q.status === 'free').length;
       head = `<h1>${s.floor ? `${s.floor}-qavat` : s.block ? `${s.block}-uy` : esc(PROJECT.name)}</h1><p>${s.floor ? (s.floor === 1 ? "Do'konni tanlang" : 'Xonadonni tanlang') : s.block ? 'Qavat yoki xonadonni tanlang' : 'Uy yoki xonadonni tanlang'}</p>`;
       facts = `<div><b>${free} ta bo'sh</b><p>jami ${mine.length} ta${PROJECT.demo ? ", namuna ma'lumot" : ''}</p></div>`;
-      tools = BLOCKS.map((b) => btn(`block:${b.id}`, `<i>${b.id}</i><span>uy</span>`, s.block === b.id, 'class="round num"')).join('');
+      tools = BLOCKS.map((b) => btn(`block:${b.id}`, `<i>${b.id}</i><span>uy</span>`, s.block === b.id, 'class="round num"')).join('') + round('pov', I.walk, 'Yurish');
     }
     $('foot').innerHTML = uz(`<div class="head">${head}</div><div class="facts">${facts}</div><div class="tools">${tools}</div>`);
 
@@ -120,7 +127,7 @@ export function mountUI(app) {
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-a]'); if (!el) return; const [a, x, y] = el.dataset.a.split(':');
     ({
-      home: app.home, back, dock: () => setDock(dock === x ? null : x), sky: () => { sky = !sky; render(); }, show: () => { shown = +x; render(); }, sec: () => { sec = x; render(); },
+      home: app.home, back, pov: () => app.pov(), place: () => app.place(x), stand: () => app.stand(+x), dock: () => setDock(dock === x ? null : x), sky: () => { sky = !sky; render(); }, show: () => { shown = +x; render(); }, sec: () => { sec = x; render(); },
       full: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch(() => {}), block: () => app.openBlock(+x), floor: () => app.openFloor(+x, +y), unit: () => { app.openUnit(units.find((u) => u.id === x)); },
       rooms: () => app.setFilter({ rooms: s.filter.rooms === +x ? null : +x }), free: () => app.setFilter({ free: !s.filter.free }), t: () => app.toggle(x),
       time: () => app.setEnv(x), wx: () => app.setEnv(null, x), drawing: showDrawing, close: () => dlg.close(), print: () => print(),

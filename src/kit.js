@@ -18,6 +18,7 @@ export const M = {
   band: S('#57534e'), roof: S('#777b7e'),
   frame: S('#3a3c3f', { roughness: 0.5 }),
   rail: S('#bcd0d4', { transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.3, depthWrite: false }),
+  ceil: S('#f4f3ef', { roughness: 0.95 }),
   wall: baked('i_suvoq', 1.6, { normalScale: new T.Vector2(0.22, 0.22) }, false), cap: S('#3b4245'), clear: S('#a9c6cf', { transparent: true, opacity: 0.35, roughness: 0.05, depthWrite: false }),
   // interyer: Poly Haven suratlaridan (tools/interyer_teksturalari.py)
   wood: baked('i_eman', 1.7, {}, false), parquet: baked('i_archa', 1.7, {}, false), tile: baked('i_plitka', 1.2, {}, false), hall: baked('i_dahliz', 1.2, {}, false), kafel: baked('i_kafel', 1.2, {}, false), plinth: S('#f3f0ea', { roughness: 0.4 }),
@@ -80,7 +81,7 @@ export const OPEN = { win: [0.04, 2.96], bdoor: [0.04, 2.96], stair: [0.9, 2.4],
 const isGlass = (t) => !['door', 'entry', 'gap'].includes(t);
 
 /** Teshik atrofi: tag devor, peshtoq, rom va shisha yoki ochiq eshik. r — [x, z, w, d]. */
-export function addOpening(b, o, H, { wall, under = wall, cap, inside = false }) {
+export function addOpening(b, o, H, { wall, under = wall, cap, inside = false, shut = false }) {
   const [x, z, w, d] = o.r, horiz = w > d, L = horiz ? w : d, t = horiz ? d : w; let [y0, y1] = OPEN[o.t]; y1 = Math.min(y1, H);
   // a: teshik bo'ylab masofa, off: devor o'qidan chetlanish
   const put = (m, a, c, lo, hi, th, off = 0) => { if (c - a < 0.001 || hi - lo < 0.001) return; const u = (a + c) / 2, y = (lo + hi) / 2; if (horiz) b.box(m, c - a, hi - lo, th, x + u, y, z + d / 2 + off); else b.box(m, th, hi - lo, c - a, x + w / 2 + off, y, z + u); };
@@ -90,6 +91,7 @@ export function addOpening(b, o, H, { wall, under = wall, cap, inside = false })
     if (!inside) { put(M.iron, 0, L, y0, y1, 0.08); return; }
     if (H <= y1 + 0.01 && cap) return;
     put(M.door, 0, 0.04, 0, y1, t + 0.05); put(M.door, L - 0.04, L, 0, y1, t + 0.05); put(M.door, 0.04, L - 0.04, y1 - 0.04, y1, t + 0.05); // eshik romi
+    if (shut) { put(M.door, 0.04, L - 0.04, 0, y1 - 0.04, 0.05); return; }
     for (const [hinge, len] of o.two ? [[0, L / 2], [1, L / 2]] : [[o.h ?? 0, L]]) { // ochiq tabaqa
       const leaf = len - 0.05, u = hinge ? L - 0.03 : 0.03, off = o.s * (leaf / 2 + t / 2);
       if (horiz) b.box(M.door, 0.045, y1 - 0.04, leaf, x + u, y1 / 2, z + d / 2 + off); else b.box(M.door, leaf, y1 - 0.04, 0.045, x + w / 2 + off, y1 / 2, z + u);

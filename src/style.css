@@ -9,6 +9,9 @@
 body { color:var(--ink) }
 html,body { height:100%; overflow:hidden; background:#2b3135; -webkit-user-select:none; user-select:none; -webkit-font-smoothing:antialiased }
 #scene { position:fixed; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; outline:0 } #scene:active { cursor:grabbing }
+#scene { transition:opacity .24s } #scene.blink { opacity:0 }
+.walk #labels,.walk #leads { display:none } .walk #scene { cursor:move }
+.pill { height:52px; padding:0 20px; border-radius:26px; background:var(--glass); font-weight:500; transition:background .2s } .pill:hover { background:#3a4349 } .pill[aria-pressed=true] { background:var(--cream); color:#1d2226 }
 button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; touch-action:manipulation } svg { display:block }
 :focus-visible { outline:2px solid #fff; outline-offset:3px; border-radius:12px } #dock :focus-visible,dialog :focus-visible { outline-color:var(--brand) }
 em { font-style:normal } em.free,em.hold,em.sold { display:inline-flex; align-items:center; gap:7px } em.free::before,em.hold::before,em.sold::before { content:''; width:9px; height:9px; border-radius:50%; background:#9aa3a7 } em.free::before { background:#2fbf8f } em.hold::before { background:#eba937 }

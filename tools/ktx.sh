@@ -35,4 +35,12 @@ for l in sys.stdin:
     m[k]=seen[key].replace("/","_")
 json.dump(dict(sorted(m.items())),open("ktx/nomlar.json","w"),indent=0)
 for _,k,t in sorted(jobs): print(k,t)' | xargs -P "${P:-3}" -L1 bash -c 'one "$0" "$1"'
+# Og'ir (UASTC) rasmlarning yengil nusxasi: sayt shu bilan tez ochiladi, aniq nusxa orqa fonda kelib o'rniga tushadi
+mkdir -p ktx/tez
+tez() {
+  f=$1; k=$(basename "$f" .ktx2); out=ktx/tez/$k.ktx2; [ -s "$out" ] && exit 0; "$KTX/ktx" info "$f" 2>/dev/null | grep -q KTX_SS_ZSTD || exit 0
+  n=$W/t_$k; "$KTX/ktx" extract --transcode rgba8 --level 0 "$f" "$n.png"; [[ $k =~ ^tex_.*-[nr]$ ]] && T=linear || T=srgb; [[ $(identify -format '%[opaque]' "$n.png") == [Tt]rue ]] && { convert "$n.png" "PNG24:$n-o.png"; mv "$n-o.png" "$n.png"; }
+  "$KTX/toktx" --t2 --threads 1 --assign_oetf $T --filter box --genmipmap --encode etc1s --clevel 1 --qlevel 110 "$out" "$n.png"; echo "$k $(stat -c %s "$f") $(stat -c %s "$out")"; rm -f "$n"*
+}
+export -f tez; find ktx -maxdepth 1 -name '*.ktx2' -size +250k | grep -v 'ktx/avto' | xargs -P "${P:-3}" -L1 bash -c 'tez "$0"'
 rm -rf "$W"

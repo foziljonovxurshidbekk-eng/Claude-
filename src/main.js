@@ -2,7 +2,7 @@ import { setRoom } from './light.js';
 import '@fontsource-variable/geologica';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { HOUSE, floorY } from './plans.js';
+import { HOUSE, floorY, ceil } from './plans.js';
 import { loadUnits, STATUS } from './data.js';
 import { buildBlocks, setShellNight } from './building.js';
 import { interior, coreInterior, CORE_LAMPS, dimMat } from './interior.js';
@@ -11,7 +11,8 @@ import { vision } from './vision.js';
 import { buildPost } from './post.js';
 import { buildLife } from './life.js';
 import { buildEnv } from './env.js';
-import { setupPictures, loadInside } from './ktx.js';
+import { buildWalk } from './walk.js';
+import { setupPictures, sharpen } from './ktx.js';
 import { loadFurniture, furnitureReady, joinFurniture } from './furniture.js';
 import { dispose, setRoomLamps } from './kit.js';
 import { mountUI, uz } from './ui.js';
@@ -33,6 +34,7 @@ const units = await loadUnits();
 const { blocks, pickers } = buildBlocks(scene, units);
 const site = await buildSite(scene), life = await buildLife(scene, site), env = buildEnv(scene, renderer), post = buildPost(renderer, scene, camera, env);
 
+const walk = buildWalk(camera, [...blocks.values()].map((b) => ({ x: b.x, z: b.z })));
 // --- holat
 const state = { view: 'site', block: null, floor: null, unit: null, furniture: true, names: true, dims: false, rotate: true, filter: { rooms: null, free: false }, statuses: false };
 const IDLE = 60; let idle = 0, open = [], labels = [];
@@ -110,12 +112,13 @@ function updateCut(dt) {
     b.cap.visible = c.on; b.cap.children.forEach((m, i) => { m.position.y = Math.min(c.y, i ? CEIL : ATTIC) - 0.09; });
   }
   // ichki ko'rinish tekislik shu qavatga yetganda ochiladi (yuqoridan ham, pastdan ham)
-  if (holder) { const y = blocks.get(state.block).cut.y - holder.position.y; holder.visible = y < 2.75 && y > -0.03; }
+  if (holder) { const y = blocks.get(state.block).cut.y - holder.position.y; holder.visible = walk.kind === 'room' || y < 2.75 && y > -0.03; }
 }
 vision.setup(blocks);
 let holder = null;
 let pending = null;
-function go(view, { block = null, floor = null, unit = null } = {}) {
+function go(view, { block = null, floor = null, unit = null } = {}, room = false) {
+  if (!room) leaveWalk();
   const same = state.view === 'unit' && view === 'unit' && state.block === block && state.floor === floor;
   Object.assign(state, { view, block, floor, unit }); idle = 0; hover.visible = false;
   clearOpen(); holder = null; life.inside(null); setRoom(null); setCut(block, view === 'floor' || view === 'unit' ? floor : null);
@@ -124,7 +127,7 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
     if (!furnitureReady()) furnish().catch(() => {}); // kutmasdan bosilsa, mebel navbatsiz yuklanadi
     const show = units.filter((u) => u.block === block && u.floor === floor && (view === 'floor' || u === unit));
     holder = new T.Group(); holder.position.y = y + 0.02; b.inner.add(holder);
-    for (const u of show) { const it = interior(u, view === 'floor'); holder.add(it.group); it.furniture.visible = state.furniture; it.lines.visible = false; it.unit = u; if (view === 'unit') it.labels.forEach((l) => addLabel(l, it.group)); else addLabel({ type: 'unit', text: u.kind === 'shop' ? `Do'kon ${u.no}` : `${u.no}-xonadon`, sub: `${u.rooms ? `${u.rooms} xona, ` : ''}${u.area.toFixed(1)} m²`, color: STATUS[u.status].color, pos: new T.Vector3(u.plan.pick[0] + u.plan.pick[2] / 2, 0.05, u.plan.pick[1] + u.plan.pick[3] / 2) }, it.group); open.push(it); }
+    for (const u of show) { const it = interior(u, view === 'floor', room ? ceil(floor) : 0); holder.add(it.group); it.furniture.visible = state.furniture; it.lines.visible = false; it.unit = u; if (view === 'unit') it.labels.forEach((l) => addLabel(l, it.group)); else addLabel({ type: 'unit', text: u.kind === 'shop' ? `Do'kon ${u.no}` : `${u.no}-xonadon`, sub: `${u.rooms ? `${u.rooms} xona, ` : ''}${u.area.toFixed(1)} m²`, color: STATUS[u.status].color, pos: new T.Vector3(u.plan.pick[0] + u.plan.pick[2] / 2, 0.05, u.plan.pick[1] + u.plan.pick[3] / 2) }, it.group); open.push(it); }
     let all = null; if (view === 'floor') { holder.add(joinFurniture([{ group: { position: new T.Vector3() }, furniture: coreInterior(floor) }, ...open.map((it) => { const s = it.group.children[0]; s.removeFromParent(); return { group: it.group, furniture: s }; })], false)); all = joinFurniture(open); for (const it of open) { it.furniture.removeFromParent(); it.furniture = null; } holder.add(all); }
     open.push({ group: holder, furniture: all, lines: null });
     holder.updateMatrixWorld(true);
@@ -132,7 +135,7 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
     if (view === 'floor') setRoom([b.x - HOUSE.w / 2, -9, b.x + HOUSE.w / 2, 9], y); else { const g = open[0].group, p = unit.plan, c = [[-0.45, -0.1], [p.w + 0.45, p.d + 0.1]].map(([x, z]) => g.localToWorld(new T.Vector3(x, 0, z))); setRoom([Math.min(c[0].x, c[1].x), Math.min(c[0].z, c[1].z), Math.max(c[0].x, c[1].x), Math.max(c[0].z, c[1].z)], y); }
     setRoomLamps([...open.flatMap((it) => (it.lamps ?? []).map((l) => world(l, it.group))), ...(view === 'floor' ? CORE_LAMPS.map((l) => world(l, holder)) : [])]);
   }
-  if (view === 'unit') life.inside(open[0], unit);
+  if (view === 'unit' && !room) life.inside(open[0], unit);
   ui.render(); refreshMarks();
   applyToggles();
   const base = b?.flip ? Math.PI : 0, d = same ? 1.6 : 2.6;
@@ -148,12 +151,13 @@ if (arrived) setTimeout(() => T.DefaultLoadingManager.onLoad());
 // YUKLASH NAVBATI: avval faqat tashqi ko'rinish; u to'liq chiqqach orqa fonda mebel, keyin mashinalarning aniq shakllari. Hammasi bir marta yuklanadi va xotirada qoladi.
 let queue = null;
 const calm = () => new Promise((r) => setTimeout(r, 400));
-function rest() { queue ??= (async () => { await calm(); await life.fleet.more('mid'); await furnish(); await calm(); await life.fleet.more('near'); })().catch((e) => { console.warn('orqa fonda yuklash', e); queue = null; setTimeout(rest, 5000); }); return queue; }
+function rest() { queue ??= (async () => { await calm(); await sharpen(); env.touch(0.1, true); await life.fleet.more('mid'); await furnish(); await calm(); await life.fleet.more('near'); })().catch((e) => { console.warn('orqa fonda yuklash', e); queue = null; setTimeout(rest, 5000); }); return queue; }
 setTimeout(() => rest(), 15000); // biror rasm kelmay qolsa ham navbat to'xtamaydi
 /** Mebel kelganda ochiq turgan xonadon yoki qavat joyida to'ldiriladi, kamera harakati buzilmaydi. */
 async function furnish() {
-  loadInside();  if (furnitureReady()) return; await loadFurniture(); if (state.view !== 'unit' && state.view !== 'floor') return;
-  const f = fly, t = idle; go(state.view, state); fly = f; idle = t; if (!f) { controls.enabled = true; controls.minDistance = pending.minD; controls.maxDistance = pending.maxD; controls.maxPolarAngle = pending.maxP; }
+  if (furnitureReady()) return; await loadFurniture(); if (state.view !== 'unit' && state.view !== 'floor') return;
+  const f = fly, t = idle; if (walk.kind === 'room') { enterRoom(true); idle = t; return; }
+  go(state.view, state); fly = f; idle = t; if (!f) { controls.enabled = true; controls.minDistance = pending.minD; controls.maxDistance = pending.maxD; controls.maxPolarAngle = pending.maxP; }
 }
 function applyToggles() {
   env.touch();
@@ -163,11 +167,25 @@ function applyToggles() {
 
 /** Ma'lumot ustuni ochilib-yopilganda xonadon qolgan joyga sig'adigan masofaga keladi. */
 function refit() {
-  if (fly || (state.view !== 'unit' && state.view !== 'floor')) return;
+  if (fly || walk.on || (state.view !== 'unit' && state.view !== 'floor')) return;
   sph.setFromVector3(v3.copy(camera.position).sub(controls.target)); const p = state.unit?.plan;
   flyTo(controls.target.clone(), p ? fit(p.w + (p.w < 9 ? 2.5 : 0.6), p.d + 0.6) : fit(HOUSE.w - 6, HOUSE.top), sph.phi, sph.theta, 0.9);
 }
+// --- ko'z balandligida yurish. Kirish va chiqishda kamera uchmaydi: ekran qisqa xiralashib almashadi
+let before = null, blink = 0;
+const LENS = { orbit: [38, 0.5], street: [64, 0.25], room: [74, 0.1] };
+function lens(k) { env.low = k === 'street' ? 0.4 : 1; [camera.fov, camera.near] = LENS[k]; camera.updateProjectionMatrix(); }
+function blinkTo(f) { const n = ++blink; canvas.classList.add('blink'); setTimeout(() => { if (n === blink) f(); requestAnimationFrame(() => requestAnimationFrame(() => { if (n === blink) canvas.classList.remove('blink'); })); }, 260); }
+function leaveWalk() { blink++; canvas.classList.remove('blink'); if (!walk.on) return; walk.stop(); lens('orbit'); document.body.classList.remove('walk'); camera.position.copy(before.p); controls.target.copy(before.t); camera.lookAt(before.t); controls.enabled = true; }
+function begin() { if (!walk.on) before = { p: camera.position.clone(), t: controls.target.clone() }; fly = null; controls.enabled = controls.autoRotate = false; hover.visible = false; document.body.classList.add('walk'); idle = 0; }
+const near = new T.Vector3(1e9, 0, 0);
+/** Ko'cha joylari: asosiy yo'l, hovli, kanal bo'yi. Uy tanlangan bo'lsa shu uy oldida. */
+const PLACES = { road: [-20, -44.4, -0.28, 0.13], yard: [-25, 21, 0.75, 0.2], canal: [-22, 49.6, 0.42, 0.1] };
+function enterStreet(place = 'road') { begin(); const b = blocks.get(state.block ?? 3), [x, z, turn, up] = PLACES[place]; walk.street(b.x + x, z, z < 0 ? Math.PI + -turn : -turn, up); walk.place = place; near.set(1e9, 0, 0); lens('street'); ui.render(); }
+function enterRoom(keep = false) { begin(); const u = state.unit, f = { ...state }; go('unit', f, true); const cut = blocks.get(u.block).cut; cut.t = 1; cut.y = cut.to; updateCut(0); env.focus(controls.target.set(u.picker.getWorldPosition(v3).x, holder.position.y + 1, v3.z), 24, true); env.touch(0.3); fly = null; controls.enabled = false; if (!walk.room(open[0], u, holder.position.y, keep)) return go('unit', f); lens('room'); ui.render(); }
 const app = {
+  walk, pov(on = !walk.on) { blinkTo(() => { if (!on) { const t = state.view; go(t, { ...state }); if (fly) fly.t = fly.dur * 0.999; } else if (state.view === 'unit') enterRoom(); else { if (state.view === 'floor') go('block', { block: state.block }); enterStreet(); } }); },
+  place(k) { blinkTo(() => enterStreet(k)); }, stand(i) { blinkTo(() => { walk.to(i); ui.render(); }); },
   refit,
   state, units, env, matches, go,
   home: () => go('site'), openBlock: (id) => go('block', { block: id }), openFloor: (block, floor) => go('floor', { block, floor }),
@@ -181,12 +199,17 @@ const ui = mountUI(app);
 // --- sichqoncha va sensor
 const ray = new T.Raycaster(), ptr = new T.Vector2(); let down = null;
 function hit(e) { ptr.set((e.clientX / viewW) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera); const h = ray.intersectObjects(pickers.filter((m) => { const u = m.userData.unit; return !((state.view === 'floor' || state.view === 'unit') && (u.block !== state.block || u.floor !== state.floor)); }))[0]; return h?.object.userData.unit ?? null; }
-canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, woke: ui.wasQuiet() && e.pointerType !== 'mouse' }; ui.closeSky(); });
+canvas.addEventListener('pointerdown', (e) => { if (down && walk.on) return; if (walk.on) canvas.setPointerCapture(e.pointerId); down = { id: e.pointerId, px: e.clientX, py: e.clientY, far: 0, x: e.clientX, y: e.clientY, woke: ui.wasQuiet() && e.pointerType !== 'mouse' }; ui.closeSky(); });
 canvas.addEventListener('pointermove', (e) => {
+  if (walk.on) { if (down && down.id === e.pointerId) { const dx = e.clientX - down.px, dy = e.clientY - down.py; down.px = e.clientX; down.py = e.clientY; down.far += Math.hypot(dx, dy); walk.look(dx, dy); } return; }
   if (e.pointerType !== 'mouse' || e.buttons || fly || state.view === 'unit') return;
   const u = hit(e); canvas.style.cursor = u ? 'pointer' : 'grab'; hover.visible = !!u; if (u) { wrapUnit(hover, u); hover.position.y += 0.02; if (state.view === 'floor') { hover.scale.y = 2.5; hover.position.y -= 0.35; } }
 });
-canvas.addEventListener('pointerup', (e) => { if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || fly || down.woke) { down = null; return; } down = null; const u = hit(e); if (u && state.view !== 'unit') app.openUnit(u); });
+canvas.addEventListener('pointerup', (e) => { if (walk.on) { if (down?.id !== e.pointerId) return; if (down.far < 9 && !down.woke) { ptr.set((e.clientX / viewW) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera); walk.go(ray); } down = null; return; }
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || fly || down.woke) { down = null; return; } down = null; const u = hit(e); if (u && state.view !== 'unit') app.openUnit(u); });
+canvas.addEventListener('pointercancel', () => { down = null; });
+canvas.addEventListener('wheel', (e) => { if (walk.on) walk.step(Math.max(-1, Math.min(1, -e.deltaY / 100)) * (walk.kind === 'street' ? 1.2 : 0.3)); }, { passive: true });
+addEventListener('keydown', (e) => { if (walk.on && !document.getElementById('drawing').open && walk.key(e.code, true) && e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', (e) => walk.key(e.code, false)); addEventListener('blur', () => walk.release());
 canvas.addEventListener('pointerleave', () => { hover.visible = false; });
 for (const ev of ['pointerdown', 'wheel', 'keydown', 'touchstart']) addEventListener(ev, () => { idle = 0; }, { passive: true });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('drawing').open && !ui.closeAny()) ui.back(); });
@@ -226,7 +249,10 @@ const timer = new T.Timer(); timer.connect(document);
 let slow = 0, res = 2;
 function step(dt) {
   idle += dt;
-  if (fly) {
+  if (walk.on) {
+    walk.update(dt); if (walk.moving) idle = 0; if (idle > IDLE * 2) { document.getElementById('drawing').close(); app.home(); }
+    else if (walk.kind === 'street' && Math.hypot(near.x - walk.x, near.z - walk.z) > 14) { near.set(walk.x, 0, walk.z); env.focus(near, 70); }
+  } else if (fly) {
     fly.t += dt; const k = Math.min(1, fly.t / fly.dur), e = k * k * k * (k * (k * 6 - 15) + 10), { a, b } = fly;
     controls.target.lerpVectors(a.c, b.c, e); sph.set(a.r + (b.r - a.r) * e, a.p + (b.p - a.p) * e, a.th + (b.th - a.th) * e); camera.position.setFromSpherical(sph).add(controls.target); camera.lookAt(controls.target);
     if (k === 1) { fly = null; controls.enabled = true; controls.minDistance = pending.minD; controls.maxDistance = pending.maxD; controls.maxPolarAngle = pending.maxP; }
@@ -238,8 +264,8 @@ function step(dt) {
   updateCut(dt);
   const dk = dockW(); if (dk !== dockNow) { if (viewW < innerWidth) resize(); dockNow += (dk - dockNow) * Math.min(1, dt * 5); if (Math.abs(dk - dockNow) <= 0.3) { dockNow = dk; resize(); } else shift(); }
   vision.update(camera); life.outdoor = env.outdoor; life.camera = camera; life.shown = !!holder?.visible; life.setNight(env.night); setShellNight(env.night); post.setNight(env.night); site.update(dt, camera, env.night, env.horizon);
-  life.update(dt); env.update(dt, camera, state.view === 'site' || state.view === 'block');
-  camera.updateMatrixWorld(); drawLabels(dt);
+  life.update(dt); env.update(dt, camera, walk.kind === 'street' || (!walk.on && (state.view === 'site' || state.view === 'block')));
+  camera.updateMatrixWorld(); if (!walk.on) drawLabels(dt);
   post.render(state.view === 'unit' || state.view === 'floor');
 }
 resize(); camera.position.set(330, 150, 260); controls.target.set(70, 0, 12); go('site');

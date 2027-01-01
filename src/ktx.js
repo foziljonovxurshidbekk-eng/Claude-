@@ -6,8 +6,10 @@ const urls = import.meta.glob('./ktx/*.ktx2', { eager: true, query: '?url', impo
 let ready = null; const start = new Promise((r) => { ready = r; }), man = T.DefaultLoadingManager;
 /** Videokarta qaysi siqilgan formatni tushunishi aniqlangach yuklash boshlanadi. */
 export function setupPictures(renderer) { const l = new KTX2Loader(new T.LoadingManager()).setTranscoderPath(`${import.meta.env.BASE_URL}basis/`).detectSupport(renderer); ready(l); }
-// Xonadon ichining rasmlari (pol, kafel, eshik) tashqi ko'rinishni kutdirmaydi: mebel bilan birga yoki xonadon ochilganda yuklanadi
-let inner; const inside = new Promise((r) => { inner = r; }); export const loadInside = () => inner();
+// Og'ir rasmlar avval yengil nusxada (ktx/tez) keladi, sayt shu bilan tez ochiladi; sharpen() dan keyin aniq nusxasi o'rniga tushadi
+const quick = import.meta.glob('./ktx/tez/*.ktx2', { eager: true, query: '?url', import: 'default' }), rough = [];
+export const quickLeft = () => rough.length;
+export async function sharpen() { const l = await start; while (rough.length) await Promise.all(rough.splice(0, 3).map(async ({ name, f }) => { try { f.data = await l.loadAsync(urls[`./ktx/${name}.ktx2`]); for (const t of f.used) { t.dispose(); fill(t, f.data); } } catch (e) { console.warn('aniq rasm kelmadi', name, e); } })); }
 const fill = (t, q) => { t.source = q.source; t.mipmaps = q.mipmaps; t.format = q.format; t.type = q.type; t.minFilter = q.minFilter; t.magFilter = q.magFilter; t.needsUpdate = true; };
 /** key: 'tex/nom', 'avto/nom', ... Tekstura darrov qaytadi, rasmi keyin to'ladi. Yo'q nom uchun null. */
 export function picture(key, o = {}, done) {
@@ -15,10 +17,10 @@ export function picture(key, o = {}, done) {
   const t = new T.CompressedTexture([], 1, 1); t.source = new T.TextureSource(null); Object.assign(t, o);
   let f = files.get(name);
   if (!f) {
-    f = { data: null, list: [] }; files.set(name, f); const late = key.startsWith('tex/i_'); if (!late) man.itemStart(name);
-    (late ? inside.then(() => { man.itemStart(name); return start; }) : start).then((l) => l.loadAsync(urls[`./ktx/${name}.ktx2`])).then((q) => { f.data = q; for (const g of f.list) g(); f.list = null; }).catch((e) => { console.error('rasm ochilmadi', name, e); man.itemError(name); }).finally(() => man.itemEnd(name));
+    f = { data: null, list: [], used: [] }; files.set(name, f); man.itemStart(name); const light = quick[`./ktx/tez/${name}.ktx2`]; if (light) rough.push({ name, f });
+    start.then((l) => l.loadAsync(light ?? urls[`./ktx/${name}.ktx2`])).then((q) => { f.data ??= q; for (const g of f.list) g(); f.list = null; }).catch((e) => { console.error('rasm ochilmadi', name, e); man.itemError(name); }).finally(() => man.itemEnd(name));
   }
-  const use = () => { fill(t, f.data); done?.(t); }; if (f.data) fill(t, f.data), done && queueMicrotask(() => done(t)); else f.list.push(use);
+  f.used.push(t); const use = () => { fill(t, f.data); done?.(t); }; if (f.data) fill(t, f.data), done && queueMicrotask(() => done(t)); else f.list.push(use);
   return t;
 }
 export const hasPicture = (key) => key in NAMES;

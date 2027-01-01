@@ -82,7 +82,7 @@ export function buildEnv(scene, renderer) {
     return { az: a.az, el: a.el, i: a.i * w.dim, amb: a.amb * (1 + (a.night > 0.9 ? 0.4 : 3.6) * w.grey), night: Math.max(a.night, w.rain * 0.3), dark: a.night, exp: a.exp, cloud: w.cloud, fog: w.fog, rain: w.rain, snow: w.snow, sun: C(a.sun), top: C(a.top).lerp(g, w.grey), hor: C(a.hor).lerp(g.clone().multiplyScalar(1.12), w.grey) };
   };
   let time = 'day', wx = 'clear', cur = calc(time, wx), from = cur, k = 1, night = 0, clock = 0, frame = 0;
-  const focus = { c: new T.Vector3(), r: 95 }, goal = { c: new T.Vector3(), r: 95 };
+  const focus = { c: new T.Vector3(), r: 95 }, goal = { c: new T.Vector3(), r: 95, tight: false };
 
   function apply() {
     const az = T.MathUtils.degToRad(cur.az), el = T.MathUtils.degToRad(cur.el); uni.dir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
@@ -100,11 +100,11 @@ export function buildEnv(scene, renderer) {
   apply(); bake();
 
   return {
-    wide, get rays() { return { k: 0.0032 * cur.i * (1 - cur.rain) * (cur.night > 0.9 ? 0 : 1), lamp: cur.night > 0.05 ? 0.028 * cur.night * (1 + cur.rain + cur.snow) : 0, c: cur.sun, d: uni.dir.value }; },
+    low: 1, /* ko'cha balandligida chiroq atrofidagi tuman kamroq */ wide, get rays() { return { k: 0.0032 * cur.i * (1 - cur.rain) * (cur.night > 0.9 ? 0 : 1), lamp: cur.night > 0.05 ? 0.028 * this.low * cur.night * (1 + cur.rain + cur.snow) : 0, c: cur.sun, d: uni.dir.value }; },
     get time() { return time; }, get weather() { return wx; }, get night() { return night; }, get horizon() { return cur.hor; }, get outdoor() { return cur.rain < 0.5 && cur.dark < 0.9 ? 1 : 0; },
     set(t, w) { time = t ?? time; wx = w ?? wx; from = cur; k = 0; },
     /** Soyani diqqat markaziga qaratadi: xonadonda aniqroq soya. */
-    focus(c, r) { goal.c.copy(c); goal.r = r; },
+    focus(c, r, tight = false) { goal.c.copy(c); goal.r = r; goal.tight = tight; },
     /** Soya tashlaydigan narsa o'zgardi: sec soniya davomida qayta hisoblanadi, keyin yana saqlanadi. */
     touch(sec = 0, all = false) { stale = true; busy = Math.max(busy, clock + sec); if (all) wide.shadow.needsUpdate = true; },
     update(dt, cam, precip) {
@@ -114,7 +114,7 @@ export function buildEnv(scene, renderer) {
         for (const p in to) n[p] = to[p].isColor ? from[p].clone().lerp(to[p], e) : mix(from[p], to[p], e); cur = n; apply();
         if (k === 1 || ++frame % 12 === 0) { bake(); wide.shadow.needsUpdate = true; }
       }
-      if (focus.r !== goal.r || !focus.c.equals(goal.c)) { focus.r = goal.r; focus.c.copy(goal.c); stale = true; for (const l of [sun, live]) { const s = l.shadow.camera; s.left = s.bottom = -focus.r; s.right = s.top = focus.r; s.near = 1; s.far = 700; s.updateProjectionMatrix(); } }
+      if (focus.tight !== goal.tight || focus.r !== goal.r || !focus.c.equals(goal.c)) { focus.r = goal.r; focus.tight = goal.tight; focus.c.copy(goal.c); stale = true; for (const l of [sun, live]) { const s = l.shadow.camera; s.left = s.bottom = -focus.r; s.right = s.top = focus.r; /* xona ichida: chuqurlik oralig'i tor, shunda devor burchaklaridan quyosh sizib o'tmaydi */ l.shadow.bias = focus.tight ? -0.0001 : -0.0004; l.shadow.normalBias = focus.tight ? 0.015 : 0.04; s.near = focus.tight ? 230 : 1; s.far = focus.tight ? 380 : 700; s.updateProjectionMatrix(); } }
       aim(sun, 330); aim(live, 330); wide.position.copy(uni.dir.value).multiplyScalar(750).add(wide.target.position); if (clock < 0.5) wide.shadow.needsUpdate = true;
       const move = k < 1 || clock < busy; n++; if (move) stale = true;
       if (stale && (!move || n % 3 === 0)) { sun.shadow.needsUpdate = true; stale = move; }
