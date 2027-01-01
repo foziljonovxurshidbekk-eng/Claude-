@@ -33,8 +33,8 @@ export function buildCamera({ camera, renderer, post, houses, life, walk }) {
   const keys = new Set(), eu = new T.Euler(0, 0, 0, 'YXZ'), vel = new T.Vector3(), want = new T.Vector3(), v = new T.Vector3(); let gy = 0, gp = 0, push = [0, 0], lift = 0, ly = 0, lp = 0, hx = 0, hy = 0, tick = 0, busy = false, rec = null, want1 = 10, tone = 0;
   const small = document.createElement('canvas'); small.width = 24; small.height = 16; const pen = small.getContext('2d', { willReadFrequently: true });
   const c = {
-    on: false, fly: false, video: false, tall: false, grid: false, big: false, rolling: false, arm: false, target: null, box: null, mm: 24, f: 8, focus: 10, ev: 0, auto: { f: true, focus: true, ev: true }, yaw: 0, pitch: 0, moving: false, last: null, error: '', film: null, speed: 1,
-    get recording() { return !!(rec || c.film); }, get seconds() { return rec ? (performance.now() - rec.t) / 1000 : c.film?.seconds ?? 0; }, get aspect() { return ratio(c.video, c.tall); }, get size() { const L = c.big ? 3840 : 1920, S = c.big ? 2160 : 1080; return c.tall ? [S, L] : [L, S]; },
+    on: false, fly: false, video: false, tall: false, grid: false, rolling: false, arm: false, target: null, box: null, mm: 24, f: 8, focus: 10, ev: 0, auto: { f: true, focus: true, ev: true }, yaw: 0, pitch: 0, moving: false, last: null, error: '', film: null, speed: 1,
+    get recording() { return !!(rec || c.film); }, get seconds() { return rec ? (performance.now() - rec.t) / 1000 : c.film?.seconds ?? 0; }, get aspect() { return ratio(c.video, c.tall); }, get size() { return c.tall ? [1080, 1920] : [1920, 1080]; },
     /** fly: erkin uchish; aks holda avvalgi harakat (yurish yoki aylanish) qoladi, faqat optika ishlaydi. */
     start(fly) { c.on = walk.steady = true; c.fly = fly; c.error = ''; c.target = c.box = null; c.arm = false; eu.setFromQuaternion(camera.quaternion); gy = c.yaw = eu.y; gp = c.pitch = eu.x; vel.set(0, 0, 0); ly = lp = hx = hy = 0; tone = 0; c.optics(); },
     stop() { if (rec) rec.r.stop(); if (c.film) c.cut().catch(() => {}); c.on = c.fly = walk.steady = false; c.target = c.box = null; c.release(); post.lens.active = false; },
@@ -78,14 +78,14 @@ export function buildCamera({ camera, renderer, post, houses, life, walk }) {
       renderer.toneMappingExposure = exposure * 2 ** c.ev; c.optics();
     },
     /** Kadr chizilgach: yorug'lik o'lchanadi (avto yorqinlik uchun). */
-    meter(night) { if (!c.auto.ev || tick % 30) return; pen.drawImage(renderer.domElement, 0, 0, 24, 16); const d = pen.getImageData(0, 0, 24, 16).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255; s /= d.length / 4; const aim = 0.42 - 0.24 * night; tone = clamp(c.ev + clamp(Math.log2(aim / Math.max(s, 0.02)) * 0.6, -0.6, 0.6), -1, 1); if (Math.abs(tone - c.ev) < 0.08) tone = c.ev; },
+    meter(night) { if (!c.auto.ev || tick % (c.recording ? 90 : 30)) return; pen.drawImage(renderer.domElement, 0, 0, 24, 16); const d = pen.getImageData(0, 0, 24, 16).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255; s /= d.length / 4; const aim = 0.42 - 0.24 * night; tone = clamp(c.ev + clamp(Math.log2(aim / Math.max(s, 0.02)) * 0.6, -0.6, 0.6), -1, 1); if (Math.abs(tone - c.ev) < 0.08) tone = c.ev; },
     /** draw(w, h, take): sahnani shu o'lchamda chizadi. */
     async photo(draw) {
       const a = c.aspect, long = Math.min(navigator.deviceMemory < 4 || matchMedia('(pointer:coarse)').matches ? 2880 : 3840, renderer.capabilities.maxTextureSize), w = a >= 1 ? long : Math.round(long * a), h = Math.round(w / a);
       const blob = await draw(w, h, () => new Promise((r) => { renderer.domElement.toBlob(r, 'image/jpeg', 0.95); })); if (!blob) throw new Error('rasm'); c.keep(blob, 'jpg'); return { w, h };
     },
     /** Jonli yozuvni tugatadi va faylni saqlaydi. */
-    async cut() { const f = c.film; c.film = null; c.keep(await f.end(), 'mp4'); },
+    async cut() { const f = c.film; c.film = null; const rate = Math.round(f.rate); c.keep(await f.end(), 'mp4'); return rate; },
     /** Eski brauzer uchun zaxira: kadrlarni alohida yig'a olmasa, tasvir to'g'ridan-to'g'ri yoziladi. */
     record() {
       if (rec) { rec.r.stop(); return; }

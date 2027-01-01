@@ -41,7 +41,8 @@ export class LensPass extends Pass {
   ready() { if (!this.active) return false; this.lens(); return this.u.most.value * this.h > 0.6; }
   near() { return blurMM(this.mm, this.N, this.focus, Math.max(0.3, this.focus * 0.25)) / this.sensor / 2; }
   /** Kadrdagi nuqtagacha masofa, metr (x, y: 0..1, y pastdan). Uzoq joy yoki osmon: 1000. */
-  async range(renderer, x = 0.5, y = 0.5, wide = 0.018) { this.lens(); this.u.wide.value = wide; this.u.at.value.set(x, y); const old = renderer.getRenderTarget(); renderer.setRenderTarget(this.one); this.meter.render(renderer); renderer.setRenderTarget(old); const o = await renderer.readRenderTargetPixelsAsync(this.one, 0, 0, 1, 1, this.out); return 0.1 * 2 ** (((o[0] + o[1] / 255) / 255) * 13.3); }
+  // fresh: o'lcham o'zgargach kamida bir kadr chizilgan. Undan oldin chuqurlik rasmi o'qilsa, u eski o'lchamda qotib qoladi va keyingi hamma kadr buziladi
+  async range(renderer, x = 0.5, y = 0.5, wide = 0.018) { while (!this.fresh) await new Promise((r) => setTimeout(r, 16)); this.lens(); this.u.wide.value = wide; this.u.at.value.set(x, y); const old = renderer.getRenderTarget(); renderer.setRenderTarget(this.one); this.meter.render(renderer); renderer.setRenderTarget(old); const o = await renderer.readRenderTargetPixelsAsync(this.one, 0, 0, 1, 1, this.out); return 0.1 * 2 ** (((o[0] + o[1] / 255) / 255) * 13.3); }
   render(renderer, write, read) {
     this.lens(); const u = this.u, auto = renderer.autoClear; renderer.autoClear = false; u.base.value = read.texture; renderer.setRenderTarget(this.a); this.half.render(renderer);
     u.small.value = this.a.texture; renderer.setRenderTarget(this.b); this.gather.render(renderer); u.small.value = this.b.texture; renderer.setRenderTarget(this.renderToScreen ? null : write); this.mix.render(renderer); renderer.autoClear = auto;
