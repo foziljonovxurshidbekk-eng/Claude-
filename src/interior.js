@@ -30,6 +30,7 @@ function finish(b, plan) {
   }
 }
 
+for (const m of [M.wall, M.ceil]) m.shadowSide = T.DoubleSide; // devor ikkala yuzi bilan soya tashlaydi: burchakdan quyosh sizib o'tmaydi
 export function interior(unit, light = false, tall = 0) {
   H = tall || CUT;
   const { plan } = unit, g = new T.Group(), b = new Batch();
@@ -37,7 +38,7 @@ export function interior(unit, light = false, tall = 0) {
   plan.walls.forEach((r) => wallBox(b, r)); plan.cols.forEach(([x, z, w, d]) => wallBox(b, [x - 0.002, z - 0.002, w + 0.004, d + 0.004]));
   for (const o of plan.opens) { addOpening(b, o, H, { wall: M.wall, cap: tall ? null : M.cap, inside: true, shut: !!tall && o.t === 'entry' }); b.box(o.t === 'entry' ? M.hall : M.wood, o.r[2], 0.02, o.r[3], o.r[0] + o.r[2] / 2, 0.004, o.r[1] + o.r[3] / 2); }
   finish(b, plan); H = CUT;
-  if (tall) { const [x1, z1, x2, z2] = outerBox(plan); for (const q of plan.list) for (const [x, z, w, d] of q.parts) { const a = Math.max(x1, x - 0.3), c = Math.max(z1, z - 0.3), e = Math.min(x2, x + w + 0.3), f = Math.min(z2, z + d + 0.3); b.box(M.ceil, e - a, 0.12, f - c, (a + e) / 2, tall + 0.06, (c + f) / 2); } }
+  if (tall) { const [x1, z1, x2, z2] = outerBox(plan); for (const q of plan.list) for (const [x, z, w, d] of q.parts) { const a = Math.max(x1, x - 0.3), c = Math.max(z1, z - 0.3), e = Math.min(x2, x + w + 0.3), f = Math.min(z2, z + d + 0.3); b.box(M.ceil, e - a, 0.4, f - c, (a + e) / 2, tall + 0.2, (c + f) / 2); } }
   if (plan.balcony) addBalcony(b, plan.balcony, (plan.balcony.loggia ? 6 : 4) * (unit.floor % 2 ? -1 : 1) * (plan.z + plan.balcony.r[1] < 4 ? 1 : -1)); // taroqlar: 4 ta (1 xonalida 6), juft qavatda tashqaridan qaraganda chapda, toqda o'ngda
   // yurish xaritasi uchun: ochiq eshik tabaqalari
   g.userData.leaves = plan.opens.filter((o) => o.s && o.t !== 'gap' && !(tall && o.t === 'entry')).flatMap((o) => { const [x, z, w, d] = o.r, h = w > d, L = h ? w : d, t = h ? d : w; return (o.two ? [[0, L / 2], [1, L / 2]] : [[o.h ?? 0, L]]).map(([e, l]) => { const u = e ? L - 0.05 : 0, a = o.s > 0 ? t : -l; return h ? [x + u, z + a, 0.05, l] : [x + a, z + u, l, 0.05]; }); });

@@ -24,7 +24,7 @@ export function patch(m, body, uniforms = {}, extra = '') {
 // --- barglar
 const texs = {}; export const leafTex = (name) => (texs[name] ??= load(name, { colorSpace: T.SRGBColorSpace }));
 export const leafMat = (name, color) => {
-  const m = new T.MeshStandardMaterial({ map: leafTex(name), color, roughness: 0.95, side: T.DoubleSide, shadowSide: T.DoubleSide, alphaTest: 0.38, envMapIntensity: 0.85 });
+  const m = new T.MeshStandardMaterial({ defines: { STANDARD: '', OUTSIDE: '' }, map: leafTex(name), color, roughness: 0.95, side: T.DoubleSide, shadowSide: T.DoubleSide, alphaTest: 0.38, envMapIntensity: 0.85 });
   // uzoqda barglar yo'qolib ketmasin: kichik mip'da shaffoflik kuchaytiriladi. Har daraxt rangi biroz farq qiladi. Qor ustki yuzaga tushadi
   patch(m, `{ vec2 q=fwidth(vMapUv)*512.; diffuseColor.a*=1.+max(0.,log2(max(q.x,q.y)))*.32; float v=nn(vW.xz*.11+4.)+.35*nn(vW.xz*1.3); diffuseColor.rgb*=mix(vec3(.92,.96,.78),vec3(1.18,1.1,.88),v/1.35); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.93),snowU*smoothstep(.25,.7,nn(vW.xz*3.+vW.y*2.))*.85); }`);
   // Normal doim tojdan tashqariga qaraydi: orqasi ko'ringan barg teskari ag'darilib qorayib qolmaydi
@@ -35,7 +35,7 @@ export const LEAF = [['barg_ash', '#b3b8a6'], ['barg_oak', '#a3ad9a'], ['barg_te
 export const leafMats = LEAF.map((q) => leafMat(...q));
 export const OF = { Daraxt0: 0, Daraxt1: 1, Daraxt2: 0, Daraxt3: 1, Terak: 2, Buta: 3 };
 export const bt = load('postloq-c', { colorSpace: T.SRGBColorSpace, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping }); bt.repeat.set(1.6, 0.7);
-export const bark = new T.MeshStandardMaterial({ map: bt, roughness: 1 });
+export const bark = new T.MeshStandardMaterial({ defines: { STANDARD: '', OUTSIDE: '' }, map: bt, roughness: 1 });
 
 /** Barg to'plamlaridan har step-chisini oladi, hajm yo'qolmasligi uchun kattalashtiradi. Normal toj markazidan tashqariga: yumshoq soya. */
 function cards(q, step, grow) {

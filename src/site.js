@@ -14,7 +14,7 @@ import { SHIFT, parkedCars, extraLines } from './parking.js';
 const S = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.85, ...o });
 export const lampMat = S('#fff4dc', { emissive: '#ffd79a', emissiveIntensity: 0 });
 
-const field = ground(0.16, ['.86', '.96', '.84']), water = S('#ffffff', { roughness: 0.13, envMapIntensity: 0.9 });
+const field = ground(0.16, ['.86', '.96', '.84']), water = S('#ffffff', { roughness: 0.2, envMapIntensity: 0.9 });
 export const cityLit = field;
 const wt = { value: 0 };
 // Soy suvi: uch o'lchamdagi to'lqin teksturasi oqim bo'ylab siljiydi, qirg'oqda sayoz va ko'pikli, o'rtada chuqur
@@ -30,8 +30,9 @@ water.onBeforeCompile = (sh) => {
       c+=vec3(.035,.05,.05)*smoothstep(.12,.34,w1.z*.75+w2.z*.35);                                                  // to'lqin qirrasi
       float foam=smoothstep(.9,.1,wBank)*smoothstep(-.02,.22,w1.z+w2.z*.5); c=mix(c,vec3(.42,.46,.44),foam*.6);     // qirg'oq ko'pigi
       diffuseColor.rgb*=c; }`)
-    .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(.13,.3,smoothstep(40.,330.,length(vViewPosition)));`)
-    .replace('#include <normal_fragment_maps>', `{ vec2 s=(w1.xy*.42+mat2(.8,-.6,.6,.8)*w2.xy*.26)*mix(1.,.55,smoothstep(60.,330.,length(vViewPosition)))+w3.xy*.05; normal=normalize((viewMatrix*vec4(normalize(vec3(-s.x,1.,-s.y)),0.)).xyz); }`);
+    .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(.2,.36,smoothstep(40.,330.,length(vViewPosition)));`)
+    .replace('#include <normal_fragment_maps>', `{ vec2 s=(w1.xy*.42+mat2(.8,-.6,.6,.8)*w2.xy*.26)*mix(1.,.55,smoothstep(60.,330.,length(vViewPosition)))+w3.xy*.05; normal=normalize((viewMatrix*vec4(normalize(vec3(-s.x,1.,-s.y)),0.)).xyz); }`)
+    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular*=.22/(.6+dot(reflectedLight.directSpecular,vec3(.333)));'); // quyosh aksi ko'zni qamashtirmaydi
 };
 const NAMES = {
   dala: field, maysa: M.grass, suv: water, kanal_beton: baked('kanal_beton', 12), yolak: M.paving, chok: flat('chok'), asfalt: M.asphalt, chiziq: M.line, bordyur: baked('bordyur', 4), panjara: flat('panjara', { metalness: 0.4 }), chiroq_ustun: flat('chiroq_ustun', { metalness: 0.4 }),
@@ -70,10 +71,16 @@ export async function buildSite(scene) {
   const pool = new T.MeshBasicMaterial({ map: glow, color: '#ffc27a', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, fog: false });
   const pools = new T.InstancedMesh(new T.PlaneGeometry(13, 13).rotateX(-Math.PI / 2), pool, inst.Chiroq.length); inst.Chiroq.forEach(([x, , z, a], i) => { o.position.set(x + Math.cos(a) * 0.7, 0.24, z - Math.sin(a) * 0.7); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); pools.setMatrixAt(i, o.matrix); }); pools.frustumCulled = false; root.add(pools);
 
+  // Chiroq nuri: fonar ostidagi aniq konus. Cheti yumshoq, pastga qarab so'nadi
+  const beam = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.FrontSide, uniforms: { k: { value: 0 } },
+    vertexShader: 'varying vec3 n,e; varying float y; void main(){ y=uv.y; vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.); n=mat3(modelViewMatrix)*mat3(instanceMatrix)*normal; e=-p.xyz; gl_Position=projectionMatrix*p; }',
+    fragmentShader: 'varying vec3 n,e; varying float y; uniform float k; void main(){ float a=abs(dot(normalize(n),normalize(e))); gl_FragColor=vec4(vec3(1.,.74,.42)*k*pow(a,2.2)*(y*y*.9+.06*y)*smoothstep(7.,18.,length(e))*exp(-length(e)/170.),1.); }' });
+  const cone = new T.CylinderGeometry(0.1, 2.5, 4.6, 28, 1, true).translate(0.64, 2.36, 0), beams = new T.InstancedMesh(cone, beam, inst.Chiroq.length); inst.Chiroq.forEach(([x, y, z, a, k], i) => { o.position.set(x, y, z); o.rotation.set(0, a, 0); o.scale.setScalar(k); o.updateMatrix(); beams.setMatrixAt(i, o.matrix); }); watch(beams); beams.visible = false; root.add(beams);
+
   return {
     parked, forest, detail: 1, // sekin videokartada kamayadi: qalin barglar faqat yaqinda chiziladi
     update(dt, cam, night, hor) {
-      wt.value += dt; town.setNight(night); pool.opacity = 0.05 * night; pools.visible = night > 0.02; hillMat.color.copy(hor).multiplyScalar(0.93);
+      wt.value += dt; town.setNight(night); pool.opacity = 0.05 * night; pools.visible = beams.visible = night > 0.02; beam.uniforms.k.value = 0.55 * night; hillMat.color.copy(hor).multiplyScalar(0.93);
       forest.update(cam, this.detail);
     },
   };

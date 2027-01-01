@@ -6,6 +6,27 @@ const FR = new Float64Array(24), pm = new T.Matrix4(), last = new Float64Array(2
 // Uyning ichki yaxlit qismi: balkon va lojiyalardan ichkarida, tashqi devordan kichik
 const SOLID = { x: 22.4, z: 4.6, top: 15.6 };
 let blocks = null, occ = [], on = false, version = 0; const lists = [];
+// XONA ICHIDA: tashqaridagi narsa faqat shu joydan ko'rinadigan deraza orqali ko'rinadi; mebel faqat ochiq eshikdan ko'rinadigan xonada chiziladi
+let home = null, gates = null, rooms = null, cells = null, spot = null; const lp = new T.Vector3();
+function scan() { // turgan nuqtadan reja bo'yicha: qaysi xona va derazaning qaysi bo'lagi devor bilan to'silmagan
+  lp.copy(eye); home.group.worldToLocal(lp); const ex = lp.x, ez = lp.z, { plan } = home, solid = [...plan.walls, ...plan.cols]; gates = null; cells = null;
+  if (!plan.list.some((q) => q.parts.some(([x, z, w, d]) => ex > x && ex < x + w && ez > z && ez < z + d))) return;
+  const cross = (x, z, w, d, dx, dz) => { let a = 0, b = 1e9; for (const [o, v, l, s] of [[ex, dx, x, w], [ez, dz, z, d]]) { if (Math.abs(v) < 1e-9) { if (o < l || o > l + s) return null; continue; } const p = (l - o) / v, q = (l + s - o) / v; a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q)); } return a < b ? a : null; };
+  const reach = (dx, dz) => { let t = 1e9; for (const s of solid) { const c = cross(...s, dx, dz); if (c !== null && c < t) t = c; } return t; };
+  const R = [], G = [], W = (d, a, y) => home.group.localToWorld(new T.Vector3(ex + Math.cos(a) * d, y, ez + Math.sin(a) * d)), N = 90, SUB = 8; // doira 90 bo'lakka: har bo'lakda qaysi xona qancha masofada ko'rinadi
+  for (let i = 0; i < N; i++) { const far = new Map(); for (let j = 0; j <= SUB; j++) { const a = ((i + j / SUB) * 2 * Math.PI) / N, dx = Math.cos(a), dz = Math.sin(a), t = reach(dx, dz); plan.list.forEach((q, k) => { for (const r of q.parts) { const c = cross(...r, dx, dz); if (c !== null && c < t) far.set(k, Math.max(far.get(k) ?? 0, Math.min(t, c + Math.hypot(r[2], r[3])))); } }); }
+    for (const [k, d] of far) { const a = (i * 2 * Math.PI) / N, b = ((i + 1) * 2 * Math.PI) / N; R.push([k, [0.02, d * 1.01].flatMap((q) => [a, b].flatMap((w) => [W(q, w, 0), W(q, w, home.tall)]))]); } }
+  for (const o of plan.opens) {
+    if (/door|gap|entry/.test(o.t) && !/bdoor|shopdoor/.test(o.t)) continue; const [x, z, w, d] = o.r, h = w > d, L = h ? w : d, mid = h ? z + d / 2 : x + w / 2, n = 48; if (Math.abs((h ? ez : ex) - mid) < 0.45) return; // deraza oldida turibdi: hamma tomon ochiq
+    let lo = n, hi = -1; for (let i = 0; i <= n; i++) { const p = (h ? x : z) + (L * i) / n, dx = (h ? p : mid) - ex, dz = (h ? mid : p) - ez; if (reach(dx, dz) > 1) { lo = Math.min(lo, i); hi = i; } }
+    if (hi < 0) continue; const at = (i, y) => { const p = (h ? x : z) + (L * i) / n; return home.group.localToWorld(new T.Vector3(h ? p : mid, y, h ? mid : p)); }, a = Math.max(0, lo - 1) - 1, b = Math.min(n, hi + 1) + 1, c = [at(a, -0.05), at(b, -0.05), at(b, home.tall + 0.05), at(a, home.tall + 0.05)], m = at((a + b) / 2, home.tall / 2), P = [];
+    for (let i = 0; i < 4; i++) { const N = c[i].clone().sub(eye).cross(c[(i + 1) % 4].clone().sub(eye)).normalize(); let k = -N.dot(eye); if (N.dot(m) + k < 0) { N.negate(); k = -k; } P.push(N.x, N.y, N.z, k); }
+    G.push({ P, c });
+  }
+  cells = R; gates = G;
+}
+const open = []; // kadrga tushgan derazalar
+const through = (x, y, z, r) => { if (!gates) return true; out: for (const { P } of open) { for (let i = 0; i < 16; i += 4) if (P[i] * x + P[i + 1] * y + P[i + 2] * z + P[i + 3] < -r(P, i)) continue out; return true; } return false; };
 
 function wedge(x0, y0, z0, x1, y1, z1) { // to'siq ortidagi "ko'rinmas" hajm tekisliklari: ko'zdan qirralar orqali o'tadi
   const lo = [x0, y0, z0], hi = [x1, y1, z1], e = [eye.x, eye.y, eye.z], vis = [0, 0, 0].map((_, a) => (e[a] < lo[a] ? -1 : e[a] > hi[a] ? 1 : 0)), P = []; if (!vis.some(Boolean)) return null;
@@ -22,13 +43,14 @@ export function sees(x, y, z, r) {
   if (!on) return true;
   for (let i = 0; i < 24; i += 4) if (FR[i] * x + FR[i + 1] * y + FR[i + 2] * z + FR[i + 3] < -r) return false;
   out: for (const P of occ) { for (let i = 0; i < P.length; i += 4) if (P[i] * x + P[i + 1] * y + P[i + 2] * z + P[i + 3] < r) continue out; return false; }
-  return true;
+  return !gates || through(x, y, z, () => r);
 }
-function seesBox(b) {
+function seesBox(b, own) {
   const x = (b.min.x + b.max.x) / 2, y = (b.min.y + b.max.y) / 2, z = (b.min.z + b.max.z) / 2, u = b.max.x - x, v = b.max.y - y, w = b.max.z - z, r = (P, i) => Math.abs(P[i]) * u + Math.abs(P[i + 1]) * v + Math.abs(P[i + 2]) * w;
   for (let i = 0; i < 24; i += 4) if (FR[i] * x + FR[i + 1] * y + FR[i + 2] * z + FR[i + 3] < -r(FR, i)) return false;
+  if (own !== undefined) return own < 0 || !rooms || rooms.has(own);
   out: for (const P of occ) { for (let i = 0; i < P.length; i += 4) if (P[i] * x + P[i + 1] * y + P[i + 2] * z + P[i + 3] < r(P, i)) continue out; return false; }
-  return true;
+  return through(x, y, z, r);
 }
 // three.js ning o'z tekshiruviga ulanadi: asosiy kamera uchun aniqroq, soya xaritalari uchun avvalgidek
 const main = (f) => [0, 2].every((k) => { const a = f.planes[k], b = fr.planes[k]; return Math.abs(a.constant - b.constant) < 1e-3 && a.normal.distanceToSquared(b.normal) < 1e-8; });
@@ -40,7 +62,7 @@ T.Frustum.prototype.intersectsObject = function (o) {
     if (o.isInstancedMesh) { if (!o.boundingBox) { const n = o.count; if (u.all) o.count = u.all; o.computeBoundingBox(); o.count = n; } box.copy(o.boundingBox); } else { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.copy(o.geometry.boundingBox); }
     c = u.box = { b: box.clone().applyMatrix4(o.matrixWorld), x: e[12], y: e[13], z: e[14], a: e[0] };
   }
-  return seesBox(c.b);
+  return seesBox(c.b, u.own);
 };
 /** Qo'zg'almas to'plam (chiroq, o'rindiq, panjara, uy qismlari): har bir donasi alohida tekshiriladi. skip(i): hozircha umuman chizilmaydigan nusxa. */
 export function watch(mesh, skip = null) {
@@ -52,11 +74,19 @@ export function watch(mesh, skip = null) {
 export const vision = {
   get version() { return version; }, get on() { return on; }, set on(v) { on = v; last[0] = NaN; }, eye,
   setup(b) { blocks = b; on = true; },
+  /** Xona ichidagi ko'rinish: { group, plan, tall } yoki null. */
+  indoor(h) { home = h; spot = null; gates = rooms = cells = null; last[0] = NaN; h?.holder.traverse((m) => { if (m.isMesh) m.userData.own = m.userData.room ?? -1; }); },
+  /** Tashqari umuman ko'rinadimi (osmon, tuman nuri, harakatdagi soyalar uchun). */
+  get outside() { return !on || !gates || open.length > 0; }, get gates() { return gates && open.length; }, get rooms() { return rooms; },
   /** Kamera yoki qirqim o'zgarsa qayta hisoblanadi. */
   update(cam) {
     cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); let same = true; const put = (i, v) => { if (Math.abs(last[i] - v) > 1e-6 * (1 + Math.abs(v)) || Number.isNaN(last[i])) { last[i] = v; same = false; } };
     pm.elements.forEach((v, i) => put(i, v)); let i = 16; for (const b of blocks.values()) put(i++, b.cut?.y ?? 99); if (same) return; version++;
     fr.setFromProjectionMatrix(pm).planes.forEach((p, k) => FR.set([p.normal.x, p.normal.y, p.normal.z, p.constant], k * 4)); eye.setFromMatrixPosition(cam.matrixWorld);
+    if (home && (!spot || spot.distanceToSquared(eye) > 1e-6)) { scan(); spot = eye.clone(); }
+    const inView = (c) => { for (let i = 0; i < 24; i += 4) if (!c.some((p) => FR[i] * p.x + FR[i + 1] * p.y + FR[i + 2] * p.z + FR[i + 3] > 0)) return false; return true; };
+    rooms = null; if (cells) { rooms = new Set(); for (const [k, c] of cells) if (!rooms.has(k) && inView(c)) rooms.add(k); }
+    open.length = 0; if (gates) for (const g of gates) if (inView(g.c)) open.push(g);
     occ = []; for (const b of blocks.values()) { const top = Math.min(SOLID.top, (b.cut?.y ?? 99) - 0.4); if (top > 1) { const P = wedge(b.x - SOLID.x, 0.2, b.z - SOLID.z, b.x + SOLID.x, top, b.z + SOLID.z); if (P) occ.push(P); } }
     for (const f of lists) f();
   },

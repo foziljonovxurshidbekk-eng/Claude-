@@ -75,7 +75,7 @@ export function mountUI(app) {
     let head, facts, tools;
     if (w.on) {
       const leave = round('pov', I.out, 'Chiqish');
-      head = `<h1>${u ? esc(uName(u)) : s.block ? `${s.block}-uy` : esc(PROJECT.name)}</h1><p>${u ? 'Surib qarang, polga bosib yuring' : 'Surib qarang, yerga bosib yuring'}</p>`; facts = '';
+      head = `<h1>${u ? esc(uName(u)) : s.block ? `${s.block}-uy` : esc(PROJECT.name)}</h1><p><span class="for-mouse">Sichqonchani qimirlatib qarang, bosib turib yuring. Esc: tugmalar</span><span class="for-touch">Surib qarang, dasta bilan yuring</span></p>`; facts = '';
       tools = (w.kind === 'street' ? [['road', "Ko'cha"], ['yard', 'Hovli'], ['canal', "Kanal bo'yi"]].map(([k, l]) => btn(`place:${k}`, l, w.place === k, 'class="pill"')) : w.stops.map((n, i) => btn(`stand:${i}`, esc(n), w.at === i, 'class="pill"'))).join('') + (u ? round('t:furniture', I.furniture, 'Mebel', s.furniture) : '') + leave;
     } else if (u) {
       head = `<h1>${esc(uName(u))}</h1><p>${u.rooms ? `<span>${u.rooms} xonali</span>` : ''}${status(u)}</p>`;

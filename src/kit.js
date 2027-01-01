@@ -41,13 +41,13 @@ export function roomLit(mat) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if (uLi > .01) { vec3 wn = inverseTransformDirection(normal, viewMatrix); float e = 0.;
         for (int i = 0; i < ${MAXL}; i++) { if (i >= uLn) break; vec4 r = uLr[i]; vec3 d = uLp[i] - vRoom;
-          if (vRoom.x < r.x - .05 || vRoom.z < r.y - .05 || vRoom.x > r.z + .05 || vRoom.z > r.w + .05 || d.y < -.6 || d.y > 2.9) continue;
+          if (vRoom.x < r.x - .05 || vRoom.z < r.y - .05 || vRoom.x > r.z + .05 || vRoom.z > r.w + .05 || d.y < -.85 || d.y > 2.9) continue;
           float q = dot(d, d); e += (.16 + .95 * max(dot(wn, d) / sqrt(q + .01), 0.)) / (1. + .2 * q); }
         totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .8, .56) * e * uLi * 1.15; }`);
   };
   mat.customProgramCacheKey = () => 'room'; return mat;
 }
-for (const k of ['wall', 'wood', 'parquet', 'tile', 'hall', 'kafel', 'plinth', 'door', 'core', 'steel']) roomLit(M[k]);
+for (const k of ['wall', 'wood', 'parquet', 'tile', 'hall', 'kafel', 'plinth', 'door', 'core', 'steel', 'ceil']) roomLit(M[k]);
 
 /** Quti: UV'lar metrda, shuning uchun teksturalar cho'zilmaydi. */
 export function box(w, h, d, x, y, z) {

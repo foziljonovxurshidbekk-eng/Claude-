@@ -52,7 +52,7 @@ export function buildForest(scene, D) {
   function makePaper() {
     const g = new T.InstancedBufferGeometry(), q = new T.PlaneGeometry(2, 2); g.setIndex(q.index); for (const n of ['position', 'normal', 'uv']) g.setAttribute(n, q.attributes[n]);
     pA = new T.InstancedBufferAttribute(new Float32Array(total * 4), 4).setUsage(T.DynamicDrawUsage); pB = new T.InstancedBufferAttribute(new Float32Array(total * 3), 3).setUsage(T.DynamicDrawUsage); g.setAttribute('pA', pA); g.setAttribute('pB', pB);
-    const m = new T.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.85 });
+    const m = new T.MeshStandardMaterial({ defines: { STANDARD: '', OUTSIDE: '' }, roughness: 0.95, envMapIntensity: 0.85 });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { eye, rgbT: { value: rgb.texture }, nrmT: { value: nrm.texture }, sunD: { value: sunDir }, snowU });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 pA; attribute vec3 pB; uniform vec3 eye; uniform vec4 sunD; varying vec2 vC; varying vec3 bR,bU,bD,vW; varying float vD,vR;')

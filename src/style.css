@@ -65,3 +65,8 @@ dialog svg { width:100%; max-height:74dvh } dialog svg .w { fill:#1d2226 } dialo
 @media (prefers-reduced-motion:reduce) { * { transition:none!important; animation:none!important } }
 @media print { body>*:not(dialog) { display:none!important } html,body { overflow:visible; background:#fff } dialog { width:100%; max-height:none } dialog header button { display:none } }
 #sky small { font-size:14px; opacity:.75; text-align:center }
+
+.for-touch,.touch .for-mouse { display:none } .touch .for-touch { display:inline }
+#stick { display:none; position:fixed; left:28px; bottom:28px; width:128px; height:128px; border-radius:50%; background:rgba(20,26,30,.38); border:1px solid rgba(255,255,255,.28); touch-action:none; z-index:5 }
+#stick i { position:absolute; left:50%; top:50%; width:52px; height:52px; margin:-26px 0 0 -26px; border-radius:50%; background:rgba(245,240,230,.85) } .walk.touch #stick { display:block }
+.locked::after { content:''; position:fixed; left:50%; top:50%; width:6px; height:6px; margin:-3px 0 0 -3px; border-radius:50%; background:rgba(255,255,255,.8); box-shadow:0 0 3px rgba(0,0,0,.6); pointer-events:none }

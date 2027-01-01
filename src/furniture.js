@@ -72,18 +72,18 @@ const bx = (w, h, d) => box(w, h, d, 0, 0, 0);
 // --- to'plamlar. m(model, x, y, z, burilish, [kattalik]) — tayyor model; p(material, shakl, x, y, z) — oddiy qism
 const MOD = { F: 0.72, H: 0.6, D: 0.6, S: 0.6, B: 0.6, C: 0.6, W: 0.62 }; // oshxona bo'laklari
 const make = {
-  bed(m, p, w = 1.75) { const k = w / 1.889; m('bed', 0, 0, 0, 0, [k, 1, 0.96]); },
+  bed(m, p, w = 1.75) { const k = w / 1.889; m('bed', 0, 0, 0, 0, [k, 0.95, 0.94]); },
   bed2(m, p, w = 1.8) { const k = w / 2.022; m('bed2', 0, 0, 0, 0, [k, k, 0.93]); },
   night(m) { m('nightstand', 0, 0, 0); m('lamp', 0, 0.454, 0, 0, 0.95); },
   wardrobe(m, p, l = 1.735) { m('wardrobe', 0, 0, 0, 0, [l / 1.735, 1.05, 1]); },
   wardrobe2(m, p, l = 2) { m('wardrobe2', 0, 0, 0, 0, [l / 2, 0.95, 0.95]); },
   dresser(m, p, l = 1.4) { m('dresser', 0, 0, 0, 0, [l / 1.605, 1, 0.85]); m('plant2', l / 2 - 0.24, 0.81, 0, 0, 0.45); },
   chest(m, p, l = 1.4) { m('dresser', 0, 0, 0, 0, [l / 1.605, 1, 0.85]); },
-  sofa(m, p, l = 2.1) { m('sofa', 0, 0, 0, 0, [l / 2.01, 1, 1]); },
+  sofa(m, p, l = 1.95) { m('sofa', 0, 0, 0, 0, [l / 2.01, 0.96, 0.9]); },
   arm(m) { m('arm', 0, 0, 0, 0, 0.95); }, arm2(m) { m('arm2', 0, 0, 0); },
-  tv(m, p, l = 1.6) { m('tvstand', 0, 0, 0, 0, [l / 1.351, 0.9, 0.86]); m('tv', 0, 0.72, -0.13, 0, 1.25); },
+  tv(m, p, l = 1.4) { m('tvstand', 0, 0, 0, 0, [l / 1.351, 0.85, 0.76]); m('tv', 0, 0.68, -0.12, 0, 1.15); },
   tvwall(m) { m('tv', 0, 0.95, 0, 0, 1.15); },
-  rug(m, p, l = 2.4) { p(X.rug, new T.PlaneGeometry(l, l * 0.68).rotateX(-Math.PI / 2), 0, 0.022, 0); m('coffee', 0, 0.01, 0, 0, [0.9, 0.85, 0.85]); },
+  rug(m, p, l = 2.4) { p(X.rug, new T.PlaneGeometry(l, l * 0.68).rotateX(-Math.PI / 2), 0, 0.022, 0); m('coffee', 0, 0.01, 0, 0, [0.78, 0.85, 0.72]); },
   bookcase(m) { m('bookcase', 0, 0, 0, 0, [1, 0.98, 0.9]); },
   table(m, p, l = 1.4, n = 4) { // n: stullar soni; stol orqasi (-z) devorga
     m('table', 0, 0, 0, 0, [l / 1.5, 1, 1.05]); const at = l / 4 + 0.02, front = [[-at, 0.5, 180], [at, 0.5, 180]], ends = [[l / 2 + 0.2, 0, -90], [-l / 2 - 0.2, 0, 90]];
@@ -151,20 +151,24 @@ export function joinFurniture(items, paint = true) {
 /** Xonadon mebeli: bir materialdagi hamma detallar bitta shaklga yig'iladi (tez chizilishi uchun). */
 export function furnish(plan, light = false, tall = 0) {
   const g = new T.Group(), boxes = (g.userData.boxes = []), b3 = new T.Box3(), by = new Map(), o = new T.Object3D(), c = new T.Object3D(); o.add(c);
+  const roomAt = (x, z) => plan.list.findIndex((q) => q.parts.some(([a, b, w, d]) => x > a && x < a + w && z > b && z < b + d));
   const one = (t, x, z, a, l, n, y0 = 0.015) => {
     if (!ready) return; // hali yuklanmoqda: kelishi bilan main.js xonadonni qayta yig'adi
-    const area = new T.Box3(), put = (mat, geo) => { const k = (light ? lite(geo) : geo).clone(); k.applyMatrix4(c.matrixWorld); if (!k.index) k.setIndex([...Array(k.attributes.position.count).keys()]); k.computeBoundingBox(); area.union(b3.copy(k.boundingBox)); if (!by.has(mat)) by.set(mat, []); by.get(mat).push(k); };
+    const area = new T.Box3(), put = (mat, geo) => { const k = (light ? lite(geo) : geo).clone(); k.applyMatrix4(c.matrixWorld); if (!k.index) k.setIndex([...Array(k.attributes.position.count).keys()]); k.computeBoundingBox(); area.union(b3.copy(k.boundingBox)); k.userData = { room: roomAt(x, z) }; if (!by.has(mat)) by.set(mat, []); by.get(mat).push(k); };
     const at = (px, py, pz, ry, s) => { o.position.set(x, y0, z); o.rotation.y = T.MathUtils.degToRad(a); c.position.set(px, py, pz); c.rotation.set(0, T.MathUtils.degToRad(ry), 0); Array.isArray(s) ? c.scale.set(...s) : c.scale.setScalar(s); o.updateMatrixWorld(true); };
     const m = (id, px, py, pz, ry = 0, s = 1) => { at(px, py, pz, ry, s); for (const [mat, geo] of model(id)) put(mat, geo); };
     const p = (mat, geo, px, py, pz) => { at(px, py, pz, 0, 1); put(mat, geo); };
     if (t === 'curtain') { p(CURTAIN, drape(l, tall ? tall - 0.03 : undefined), 0, 0, 0); return; }
     make[t](m, p, l, n); if (!SOFT.has(t)) boxes.push([area.min.x, area.min.z, area.max.x - area.min.x, area.max.z - area.min.z]);
-    if (t === 'rug') { const w = Math.abs(a) % 180 === 90 ? [0.6, 1.08] : [1.08, 0.6]; boxes.push([x - w[0] / 2, z - w[1] / 2, ...w]); }
+    if (t === 'rug') { const w = Math.abs(a) % 180 === 90 ? [0.5, 0.94] : [0.94, 0.5]; boxes.push([x - w[0] / 2, z - w[1] / 2, ...w]); }
   };
   for (const [t, x, z, a, l, n] of plan.furniture) one(t, x, z, a, l, n);
   // pardalar: har deraza yonida, xona tomonda
   const inRoom = (x, z) => plan.list.find((q) => q.f === 'wood' && q.parts.some(([a, b, w, d]) => x > a && x < a + w && z > b && z < b + d));
   for (const q of plan.opens) if (q.t === 'win') { const [x, z, w, d] = q.r, h = w > d, L = h ? w : d; for (const s of [1, -1]) { const px = h ? x + w / 2 : s > 0 ? x + w + 0.09 : x - 0.09, pz = h ? (s > 0 ? z + d + 0.09 : z - 0.09) : z + d / 2; if (inRoom(px, pz)) for (const e of [-1, 1]) { const off = e * (L / 2 - 0.04); if (inRoom(h ? px + off : px, h ? pz : pz + off)) one('curtain', h ? px + off : px, h ? pz : pz + off, h ? 0 : 90, 0.34); } } }
-  for (const [mat, list] of by) { const m = new T.Mesh(mergeGeometries(list), mat); m.castShadow = !mat.transparent; m.receiveShadow = true; g.add(m); list.forEach((k) => k.dispose()); }
+  for (const [mat, all] of by) { // ko'z balandligida har xona alohida: ko'rinmagan xonaning mebeli chizilmaydi
+    const sets = new Map(); for (const k of all) { const r = tall ? k.userData.room : -1; if (!sets.has(r)) sets.set(r, []); sets.get(r).push(k); }
+    for (const [r, list] of sets) { const m = new T.Mesh(mergeGeometries(list), mat); m.castShadow = !mat.transparent; m.receiveShadow = true; if (r >= 0) m.userData.room = r; g.add(m); list.forEach((k) => k.dispose()); }
+  }
   return g;
 }

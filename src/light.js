@@ -18,7 +18,11 @@ T.ShaderChunk.lights_fragment_maps += `
 { vec3 wp = cameraPosition + (vec4(-vViewPosition, 0.) * viewMatrix).xyz, wn = inverseTransformDirection(geometryNormal, viewMatrix);
   vec3 q = (wp + wn * 1.5 - ${v3(LO)}) / ${v3(HI.map((h, i) => h - LO[i]))}, e = smoothstep(vec3(0.), vec3(.04, .001, .08), q) * smoothstep(vec3(0.), vec3(.04, .12, .08), 1. - q); float inside = e.x * e.z * e.y;
   float vis = mix(.12, .62, wn.y * .5 + .5); vec3 lampE = vec3(0.);
-  if (wp.x > roomR.x && wp.z > roomR.y && wp.x < roomR.z && wp.z < roomR.w && wp.y > roomY.x) vis = roomY.y;
+  if (wp.x > roomR.x && wp.z > roomR.y && wp.x < roomR.z && wp.z < roomR.w && wp.y > roomY.x) {
+#ifdef OUTSIDE
+    discard; // daraxt shoxi ochilgan xona ichiga kirmaydi
+#endif
+    vis = roomY.y; }
   else if (inside > 0.) { vec4 s = texture(skyV, q); vis = mix(vis, pow(clamp(s.x + 2.3 * dot(s.yzw, wn), .015, 1.), 1.35), inside); vec4 l = texture(lampV, q); float le = max(0., l.x + 1.6 * dot(l.yzw, wn)); lampE = vec3(7., 5., 3.) * le / (1. + .55 * le) * lightK.x * inside * mix(.22, 1., smoothstep(-47.5, -43.5, wp.z)); /* chiroq yo'lga qaragan, ortidagi binoga kam tushadi */ }
   // tunda ko'z qorong'iga o'rganadi: osmon va shahar shu'lasi asosiy uylar shaklini bildirib turadi, uzoqda so'nadi
   float nearH = smoothstep(46., 12., abs(wp.z)) * smoothstep(-190., -165., wp.x) * smoothstep(232., 208., wp.x);
@@ -63,11 +67,11 @@ T.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   float f = 1. - exp(-fogDensity * fogDensity * d * d) * (1. - k * k * (3. - 2. * k)); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor + hazeC * pow(max(dot(vFogW / d, hazeS.xyz), 0.), 8.), f); }
 #endif
 `;
-export const sunDir = hz, LAMPS = { tex: lamp, lo: LO, hi: HI };
+export const ROOM = room, sunDir = hz, LAMPS = { tex: lamp, lo: LO, hi: HI };
 export function setHaze(dir, c) { hz.set(dir.x, dir.y, dir.z, 0); hc.set(c.r, c.g, c.b); }
 
 /** Ochilgan xonadon yoki qavat ichi: osmon nuri yuqoridan tushadi. r: [xMin, zMin, xMax, zMax] */
-export function setRoom(r, y = 0) { if (r) { room.set(...r); roomY.set(y - 0.3, 2); } else { room.set(1, 1, 0, 0); roomY.set(1e4, 1); } }
+export function setRoom(r, y = 0, k = 2) { if (r) { room.set(...r); roomY.set(y - 0.3, k); } else { room.set(1, 1, 0, 0); roomY.set(1e4, 1); } }
 export function setLamps(night) { k.x = night; }
 
 // TAYYOR NUR: hisob natijasi src/maket/nur.dat da turadi (node tools/nur.cjs). Daraxt yoki chiroq o'zgarib fayl eskirsa, kalit to'g'ri kelmaydi va nur joyida hisoblanadi.

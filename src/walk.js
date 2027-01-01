@@ -1,11 +1,11 @@
-// KO'Z BALANDLIGIDA YURISH: ko'chada va xonadon ichida. Surilsa atrofga qaraladi, yerga bosilsa o'sha joyga boriladi, klaviaturada WASD yoki strelkalar.
+// KO'Z BALANDLIGIDA YURISH: ko'chada va xonadon ichida. Sichqoncha qimirlasa atrofga qaraladi, bosib tursa oldinga yuradi, qisqa bosilsa o'sha joyga boradi. Klaviatura: WASD yoki strelkalar, Shift tezroq. Sensorda: surib qaraladi, dasta bilan yuriladi.
 import * as T from 'three';
 import { walkMap } from './path.js';
 import { parkedCars } from './parking.js';
 export const EYE = { street: 1.78, room: 1.62 };
 export const AREA = { x: [-172, 214], z: [-46, 50.4] }; // narigi trotuardan kanal bo'yigacha
 const CARS = parkedCars(), CAR = 1.75; // turgan mashinalar ichidan o'tilmaydi
-const HX = 25.9, HZ = 9.9, SPEED = { street: 3.4, room: 1.5 };
+const HX = 25.9, HZ = 9.9, SPEED = { street: 4, room: 1.7 };
 /** Ko'chadagi yurish joyi: uylar ichiga kirilmaydi, hudud chetidan chiqilmaydi. */
 export const streetFree = (houses) => (x, z) => x >= AREA.x[0] && x <= AREA.x[1] && z >= AREA.z[0] && z <= AREA.z[1] && !houses.some((h) => Math.abs(x - h.x) < HX && Math.abs(z - h.z) < HZ) && !CARS.some((c) => Math.hypot(x - c.x, z - c.z) < CAR);
 /** To'g'ri yo'lni uy to'ssa, uning burchaklaridan aylanib o'tadi. */
@@ -27,7 +27,7 @@ export function viewpoint(plan, q, leaves, map, fallback) {
   return best;
 }
 export function buildWalk(camera, houses) {
-  const keys = new Set(), dir = new T.Vector3(), v = new T.Vector3(), eu = new T.Euler(0, 0, 0, 'YXZ'); let free = streetFree(houses), route = null, home = null, sway = 0;
+  const keys = new Set(), dir = new T.Vector3(), v = new T.Vector3(), eu = new T.Euler(0, 0, 0, 'YXZ'); let free = streetFree(houses), route = null, home = null, sway = 0, push = [0, 0], vf = 0, vr = 0, glide = 0, ly = 0, lp = 0;
   const w = {
     on: false, kind: null, x: 0, z: 0, y: 0, yaw: 0, pitch: 0, path: [], moving: false,
     street(x, z, yaw, pitch = 0.1) { Object.assign(w, { on: true, kind: 'street', x, z, y: EYE.street, yaw, pitch, path: [] }); free = streetFree(houses); route = (p) => streetRoute(houses, [w.x, w.z], p); home = null; },
@@ -41,21 +41,29 @@ export function buildWalk(camera, houses) {
       if (!keep || !free(w.x, w.z)) w.to(Math.max(0, home.stops.findIndex((s) => /mehmon|yashash|zal|savdo/i.test(s.n)))); return true;
     },
     get stops() { return home?.stops.map((s) => s.n) ?? []; },
-    to(i) { const s = home?.stops[i]; if (!s) return; const [p, t] = s.view, c = home.wor(p), f = home.wor(t); w.x = c[0]; w.z = c[1]; w.yaw = Math.atan2(c[0] - f[0], c[1] - f[1]); w.pitch = -0.1; w.path = []; w.at = i; },
-    stop() { w.on = false; w.kind = null; w.path = []; keys.clear(); home = null; },
-    look(dx, dy) { const k = (camera.fov * Math.PI) / 180 / innerHeight; w.yaw += dx * k; w.pitch = Math.max(-1.25, Math.min(1.25, w.pitch + dy * k)); },
+    to(i) { const s = home?.stops[i]; if (!s) return; const [p, t] = s.view, c = home.wor(p), f = home.wor(t); w.x = c[0]; w.z = c[1]; w.yaw = Math.atan2(c[0] - f[0], c[1] - f[1]); w.pitch = -0.1; w.path = []; ly = lp = glide = 0; w.at = i; },
+    stop() { w.on = false; w.kind = null; w.path = []; w.release(); home = null; },
+    /** Barmoq bilan: manzara barmoqqa ergashadi. */
+    look(dx, dy) { const k = (camera.fov * Math.PI) / 180 / innerHeight; w.turn(-dx * k * 1.5, -dy * k * 1.5); },
+    /** Sichqoncha qimirlashi: o'ngga surilsa o'ngga qaraladi. Kichik silliqlik bilan. */
+    turn(x, y) { ly -= x; lp -= y; },
+    /** Dasta yoki bosib turish: oldinga va yonga, -1…1 */
+    push(f, r) { push = [f, r]; if (f || r) w.path = []; },
     /** Ekrandagi nuqta ostidagi yerga boradi; osmonga yoki devorga bosilsa o'sha tomonga bir necha qadam tashlaydi. */
     go(ray) {
       const o = ray.ray.origin, d = ray.ray.direction, max = w.kind === 'street' ? 45 : 9, flat = Math.hypot(d.x, d.z) || 1, h = w.y - (w.kind === 'street' ? EYE.street - 0.1 : EYE.room);
       let s = d.y < -0.01 ? ((h - o.y) / d.y) * flat : Infinity; if (s > max) s = w.kind === 'street' ? 14 : 2;
       for (; s > 0.4; s -= 0.4) { const p = [o.x + (d.x / flat) * s, o.z + (d.z / flat) * s]; if (w.kind === 'street' && !free(...p)) continue; const r = route(p); if (r) { w.path = r; return p; } } return null;
     },
-    step(s) { w.path = []; move(s, 0); },
-    key(code, down) { const k = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr' }[code]; if (!k) return false; if (down) { keys.add(k); w.path = []; } else keys.delete(k); return true; },
-    release() { keys.clear(); },
+    step(s) { w.path = []; glide = Math.max(-3, Math.min(3, glide + s)); },
+    key(code, down) { const k = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'run', ShiftRight: 'run' }[code]; if (!k) return false; if (down) { keys.add(k); if (k !== 'run') w.path = []; } else keys.delete(k); return true; },
+    release() { keys.clear(); push = [0, 0]; vf = vr = glide = ly = lp = 0; },
     update(dt) {
-      const sp = SPEED[w.kind] * dt, f = keys.has('f') - keys.has('b'), r = keys.has('r') - keys.has('l'), t = keys.has('tl') - keys.has('tr'), x = w.x, z = w.z; if (t) w.yaw += t * dt * 1.5;
-      if (f || r) { const n = Math.hypot(f, r); move((f / n) * sp, (r / n) * sp); }
+      const sp = SPEED[w.kind] * dt * (keys.has('run') ? 1.8 : 1), t = keys.has('tl') - keys.has('tr'), x = w.x, z = w.z, soft = 1 - Math.exp(-dt * 9), e = 1 - Math.exp(-dt * 28);
+      ly += t * dt * 1.9; w.yaw += ly * e; w.pitch = Math.max(-1.3, Math.min(1.3, w.pitch + lp * e)); ly *= 1 - e; lp *= 1 - e;
+      let f = keys.has('f') - keys.has('b') + push[0], r = keys.has('r') - keys.has('l') + push[1]; const n = Math.max(1, Math.hypot(f, r)); vf += (f / n - vf) * soft; vr += (r / n - vr) * soft; // sekin tezlashadi va sekin to'xtaydi
+      if (Math.abs(glide) > 0.005) { const g = glide * soft; glide -= g; move(g, 0); }
+      if (Math.hypot(vf, vr) > 0.03 && !w.path.length) { const d = Math.ceil(Math.hypot(vf, vr) * sp / 0.05); for (let i = 0; i < d; i++) move((vf * sp) / d, (vr * sp) / d); }
       else { let left = sp * (w.path.length && w.kind === 'street' ? 1.5 : 1); while (left > 0 && w.path.length) { const [a, b] = w.path[0], d = Math.hypot(a - w.x, b - w.z); if (d <= left) { w.x = a; w.z = b; left -= d; w.path.shift(); } else { w.x += ((a - w.x) / d) * left; w.z += ((b - w.z) / d) * left; left = 0; } } }
       const went = Math.hypot(w.x - x, w.z - z); w.moving = went > 1e-4; sway += went;
       camera.position.set(w.x, w.y + Math.sin(sway * 4.2) * (w.kind === 'street' ? 0.018 : 0.01), w.z); camera.quaternion.setFromEuler(eu.set(w.pitch, w.yaw, 0));

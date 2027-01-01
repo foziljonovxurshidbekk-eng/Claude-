@@ -16,6 +16,7 @@ import { setupPictures, sharpen } from './ktx.js';
 import { loadFurniture, furnitureReady, joinFurniture } from './furniture.js';
 import { dispose, setRoomLamps } from './kit.js';
 import { mountUI, uz } from './ui.js';
+import { buildStick } from './stick.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); setupPictures(renderer);
@@ -132,7 +133,7 @@ function go(view, { block = null, floor = null, unit = null } = {}, room = false
     open.push({ group: holder, furniture: all, lines: null });
     holder.updateMatrixWorld(true);
     const world = (l, o) => { const a = o.localToWorld(new T.Vector3(l.r[0], 0, l.r[1])), c = o.localToWorld(new T.Vector3(l.r[2], 0, l.r[3])); return { p: o.localToWorld(new T.Vector3(l.x, 2.25, l.z)), r: [Math.min(a.x, c.x), Math.min(a.z, c.z), Math.max(a.x, c.x), Math.max(a.z, c.z)] }; };
-    if (view === 'floor') setRoom([b.x - HOUSE.w / 2, -9, b.x + HOUSE.w / 2, 9], y); else { const g = open[0].group, p = unit.plan, c = [[-0.45, -0.1], [p.w + 0.45, p.d + 0.1]].map(([x, z]) => g.localToWorld(new T.Vector3(x, 0, z))); setRoom([Math.min(c[0].x, c[1].x), Math.min(c[0].z, c[1].z), Math.max(c[0].x, c[1].x), Math.max(c[0].z, c[1].z)], y); }
+    if (view === 'floor') setRoom([b.x - HOUSE.w / 2, -9, b.x + HOUSE.w / 2, 9], y); else { const g = open[0].group, p = unit.plan, c = [[-0.45, -0.1], [p.w + 0.45, p.d + 0.1]].map(([x, z]) => g.localToWorld(new T.Vector3(x, 0, z))); setRoom([Math.min(c[0].x, c[1].x), Math.min(c[0].z, c[1].z), Math.max(c[0].x, c[1].x), Math.max(c[0].z, c[1].z)], y, room ? 3.3 : 2); }
     setRoomLamps([...open.flatMap((it) => (it.lamps ?? []).map((l) => world(l, it.group))), ...(view === 'floor' ? CORE_LAMPS.map((l) => world(l, holder)) : [])]);
   }
   if (view === 'unit' && !room) life.inside(open[0], unit);
@@ -173,16 +174,22 @@ function refit() {
 }
 // --- ko'z balandligida yurish. Kirish va chiqishda kamera uchmaydi: ekran qisqa xiralashib almashadi
 let before = null, blink = 0;
-const LENS = { orbit: [38, 0.5], street: [64, 0.25], room: [74, 0.1] };
-function lens(k) { env.low = k === 'street' ? 0.4 : 1; [camera.fov, camera.near] = LENS[k]; camera.updateProjectionMatrix(); }
+const LENS = { orbit: [38, 0.5], street: [64, 0.25], room: [60, 0.08] };
+function lens(k) { [camera.fov, camera.near] = LENS[k]; camera.updateProjectionMatrix(); }
 function blinkTo(f) { const n = ++blink; canvas.classList.add('blink'); setTimeout(() => { if (n === blink) f(); requestAnimationFrame(() => requestAnimationFrame(() => { if (n === blink) canvas.classList.remove('blink'); })); }, 260); }
-function leaveWalk() { blink++; canvas.classList.remove('blink'); if (!walk.on) return; walk.stop(); lens('orbit'); document.body.classList.remove('walk'); camera.position.copy(before.p); controls.target.copy(before.t); camera.lookAt(before.t); controls.enabled = true; }
+function leaveWalk() { blink++; canvas.classList.remove('blink'); if (!walk.on) return; walk.stop(); vision.indoor(null); if (document.pointerLockElement) document.exitPointerLock(); lens('orbit'); document.body.classList.remove('walk'); camera.position.copy(before.p); controls.target.copy(before.t); camera.lookAt(before.t); controls.enabled = true; }
 function begin() { if (!walk.on) before = { p: camera.position.clone(), t: controls.target.clone() }; fly = null; controls.enabled = controls.autoRotate = false; hover.visible = false; document.body.classList.add('walk'); idle = 0; }
 const near = new T.Vector3(1e9, 0, 0);
 /** Ko'cha joylari: asosiy yo'l, hovli, kanal bo'yi. Uy tanlangan bo'lsa shu uy oldida. */
 const PLACES = { road: [-20, -44.4, -0.28, 0.13], yard: [-25, 21, 0.75, 0.2], canal: [-22, 49.6, 0.42, 0.1] };
-function enterStreet(place = 'road') { begin(); const b = blocks.get(state.block ?? 3), [x, z, turn, up] = PLACES[place]; walk.street(b.x + x, z, z < 0 ? Math.PI + -turn : -turn, up); walk.place = place; near.set(1e9, 0, 0); lens('street'); ui.render(); }
-function enterRoom(keep = false) { begin(); const u = state.unit, f = { ...state }; go('unit', f, true); const cut = blocks.get(u.block).cut; cut.t = 1; cut.y = cut.to; updateCut(0); env.focus(controls.target.set(u.picker.getWorldPosition(v3).x, holder.position.y + 1, v3.z), 24, true); env.touch(0.3); fly = null; controls.enabled = false; if (!walk.room(open[0], u, holder.position.y, keep)) return go('unit', f); lens('room'); ui.render(); }
+function enterStreet(place = 'road') { begin(); const b = blocks.get(state.block ?? 3), [x, z, turn, up] = PLACES[place]; walk.street(b.x + x, z, z < 0 ? Math.PI + -turn : -turn, up); walk.place = place; near.set(1e9, 0, 0); lens('street'); grab(); ui.render(); }
+function enterRoom(keep = false) { begin(); const u = state.unit, f = { ...state }; go('unit', f, true); const cut = blocks.get(u.block).cut; cut.t = 1; cut.y = cut.to; updateCut(0); env.focus(controls.target.set(u.picker.getWorldPosition(v3).x, holder.position.y + 1, v3.z), 24, true); env.touch(0.3); fly = null; controls.enabled = false; if (!walk.room(open[0], u, holder.position.y, keep)) return go('unit', f); vision.indoor({ holder, group: open[0].group, plan: u.plan, tall: ceil(u.floor) }); lens('room'); grab(); ui.render(); }
+/** Sichqoncha bo'lsa: ko'rsatkich yashiriladi va qimirlashning o'zi atrofga qaratadi. Esc: tugmalar qaytadi. */
+let mouse = matchMedia('(hover:hover) and (pointer:fine)').matches, hold = 0;
+const locked = () => document.pointerLockElement === canvas;
+function grab() { if (!mouse || locked()) return; try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* ruxsat bo'lmasa surib qaraladi */ } }
+for (const ev of ['pointerdown', 'pointermove']) addEventListener(ev, (e) => { mouse = e.pointerType === 'mouse'; document.body.classList.toggle('touch', !mouse); }, { capture: true, passive: true });
+document.addEventListener('pointerlockchange', () => { if (locked() && !walk.on) document.exitPointerLock(); clearTimeout(hold); walk.push(0, 0); down = null; document.body.classList.toggle('locked', locked() && walk.on); });
 const app = {
   walk, pov(on = !walk.on) { blinkTo(() => { if (!on) { const t = state.view; go(t, { ...state }); if (fly) fly.t = fly.dur * 0.999; } else if (state.view === 'unit') enterRoom(); else { if (state.view === 'floor') go('block', { block: state.block }); enterStreet(); } }); },
   place(k) { blinkTo(() => enterStreet(k)); }, stand(i) { blinkTo(() => { walk.to(i); ui.render(); }); },
@@ -194,22 +201,22 @@ const app = {
   setFilter(p) { Object.assign(state.filter, p); if (state.view === 'floor' || state.view === 'unit') go(state.block ? 'block' : 'site', { block: state.block }); refreshMarks(); ui.render(); },
   setEnv(t, w) { env.set(t, w); dimMat.color.set(env.time === 'night' ? '#ffffff' : '#1d2226'); ui.render(); },
 };
-const ui = mountUI(app);
+const ui = mountUI(app); buildStick(walk);
 
 // --- sichqoncha va sensor
 const ray = new T.Raycaster(), ptr = new T.Vector2(); let down = null;
 function hit(e) { ptr.set((e.clientX / viewW) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera); const h = ray.intersectObjects(pickers.filter((m) => { const u = m.userData.unit; return !((state.view === 'floor' || state.view === 'unit') && (u.block !== state.block || u.floor !== state.floor)); }))[0]; return h?.object.userData.unit ?? null; }
-canvas.addEventListener('pointerdown', (e) => { if (down && walk.on) return; if (walk.on) canvas.setPointerCapture(e.pointerId); down = { id: e.pointerId, px: e.clientX, py: e.clientY, far: 0, x: e.clientX, y: e.clientY, woke: ui.wasQuiet() && e.pointerType !== 'mouse' }; ui.closeSky(); });
+canvas.addEventListener('pointerdown', (e) => { if (walk.on && e.pointerType === 'mouse' && !locked()) grab(); if (walk.on && locked()) { if (e.button) return; down = { t: performance.now() }; hold = setTimeout(() => walk.push(1, 0), 220); return; } if (down && walk.on) return; if (walk.on) try { canvas.setPointerCapture(e.pointerId); } catch { /* ko'rsatkich endigina qulflandi */ } down = { id: e.pointerId, px: e.clientX, py: e.clientY, far: 0, x: e.clientX, y: e.clientY, woke: ui.wasQuiet() && e.pointerType !== 'mouse' }; ui.closeSky(); });
 canvas.addEventListener('pointermove', (e) => {
-  if (walk.on) { if (down && down.id === e.pointerId) { const dx = e.clientX - down.px, dy = e.clientY - down.py; down.px = e.clientX; down.py = e.clientY; down.far += Math.hypot(dx, dy); walk.look(dx, dy); } return; }
+  if (walk.on) { if (locked()) { idle = 0; if (Math.abs(e.movementX) < 300 && Math.abs(e.movementY) < 300) walk.turn(e.movementX * 0.0021, e.movementY * 0.0021); return; } if (down && down.id === e.pointerId) { const dx = e.clientX - down.px, dy = e.clientY - down.py; down.px = e.clientX; down.py = e.clientY; down.far += Math.hypot(dx, dy); walk.look(dx, dy); } return; }
   if (e.pointerType !== 'mouse' || e.buttons || fly || state.view === 'unit') return;
   const u = hit(e); canvas.style.cursor = u ? 'pointer' : 'grab'; hover.visible = !!u; if (u) { wrapUnit(hover, u); hover.position.y += 0.02; if (state.view === 'floor') { hover.scale.y = 2.5; hover.position.y -= 0.35; } }
 });
-canvas.addEventListener('pointerup', (e) => { if (walk.on) { if (down?.id !== e.pointerId) return; if (down.far < 9 && !down.woke) { ptr.set((e.clientX / viewW) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera); walk.go(ray); } down = null; return; }
+canvas.addEventListener('pointerup', (e) => { if (walk.on) { if (locked()) { clearTimeout(hold); walk.push(0, 0); if (down && performance.now() - down.t < 220) { ptr.set(0, 0); camera.updateMatrixWorld(); ray.setFromCamera(ptr, camera); walk.go(ray); } down = null; return; } if (down?.id !== e.pointerId) return; if (down.far < 9 && !down.woke) { ptr.set((e.clientX / viewW) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera); walk.go(ray); } down = null; return; }
   if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || fly || down.woke) { down = null; return; } down = null; const u = hit(e); if (u && state.view !== 'unit') app.openUnit(u); });
 canvas.addEventListener('pointercancel', () => { down = null; });
 canvas.addEventListener('wheel', (e) => { if (walk.on) walk.step(Math.max(-1, Math.min(1, -e.deltaY / 100)) * (walk.kind === 'street' ? 1.2 : 0.3)); }, { passive: true });
-addEventListener('keydown', (e) => { if (walk.on && !document.getElementById('drawing').open && walk.key(e.code, true) && e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', (e) => walk.key(e.code, false)); addEventListener('blur', () => walk.release());
+addEventListener('keydown', (e) => { if (walk.on && /^Digit[1-9]$/.test(e.code)) { const i = +e.code[5] - 1; if (walk.kind === 'room') i < walk.stops.length && app.stand(i); else if (Object.keys(PLACES)[i]) app.place(Object.keys(PLACES)[i]); } if (walk.on && !document.getElementById('drawing').open && walk.key(e.code, true) && e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', (e) => walk.key(e.code, false)); addEventListener('blur', () => walk.release());
 canvas.addEventListener('pointerleave', () => { hover.visible = false; });
 for (const ev of ['pointerdown', 'wheel', 'keydown', 'touchstart']) addEventListener(ev, () => { idle = 0; }, { passive: true });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('drawing').open && !ui.closeAny()) ui.back(); });
@@ -263,10 +270,10 @@ function step(dt) {
   }
   updateCut(dt);
   const dk = dockW(); if (dk !== dockNow) { if (viewW < innerWidth) resize(); dockNow += (dk - dockNow) * Math.min(1, dt * 5); if (Math.abs(dk - dockNow) <= 0.3) { dockNow = dk; resize(); } else shift(); }
-  vision.update(camera); life.outdoor = env.outdoor; life.camera = camera; life.shown = !!holder?.visible; life.setNight(env.night); setShellNight(env.night); post.setNight(env.night); site.update(dt, camera, env.night, env.horizon);
+  vision.update(camera); env.seen = vision.outside; life.outdoor = env.outdoor; life.camera = camera; life.shown = !!holder?.visible; life.setNight(env.night); setShellNight(env.night); post.setNight(env.night); site.update(dt, camera, env.night, env.horizon);
   life.update(dt); env.update(dt, camera, walk.kind === 'street' || (!walk.on && (state.view === 'site' || state.view === 'block')));
   camera.updateMatrixWorld(); if (!walk.on) drawLabels(dt);
-  post.render(state.view === 'unit' || state.view === 'floor');
+  post.render(state.view === 'unit' || state.view === 'floor', walk.kind === 'room');
 }
 resize(); camera.position.set(330, 150, 260); controls.target.set(70, 0, 12); go('site');
 let manual = false;
