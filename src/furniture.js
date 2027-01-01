@@ -30,14 +30,14 @@ const goods = ['#a8483a', '#c99a45', '#3f7391', '#5f8a53', '#dcd5c6'].map((c) =>
 const TINT = {
   bed: { couch: '#c9c0b2', mattress: '#efece6', sheet: '#8b9a94', bianco: '#f4f2ee', leftPillow: '#f1eee8', rightPillow: '#f1eee8', bed: '#6f5a45' },
   bed2: { Pillow: '#f3f0ea', Bed: '#efece6', Blanquet: '#a99c8b', Mattress: '#f0ede7', Frame: '#dad4ca' },
-  sofa: { Cushion: '#8d8a83', Base: '#77746e' }, arm2: { TEXTILE_generic: '#a7683f' }, towel: { brown: '#cfc8bc', 'fabric.brown.smooth': '#cfc8bc' }, washer: { 'red-plastic': '#888' }, desk: { white_wood: '#e9e6e0' },
+  sofa: { Cushion: '#8d8a83', Base: '#77746e' }, corner: { dark_fabric: '#9a958b' }, arm2: { TEXTILE_generic: '#a7683f' }, towel: { brown: '#cfc8bc', 'fabric.brown.smooth': '#cfc8bc' }, washer: { 'red-plastic': '#888' }, desk: { white_wood: '#e9e6e0' },
 };
 const isFab = /pillow|couch|mattress|sheet|bianco|blanquet|cushion|^base$|fabric|textile|beige|cosins|jacket|brown|^bed$|bathmat|beige_/i, isMetal = /metal|alu|handle|steel|chrome|rail|grip|inox|feet|legs$|knife|spoon|fork|cromo|galvan/i, isCer = /porcelain|ceramic|bath-plastic|pica|crockery/i, isGlass = /glass|vidro|pane|mirror|reflect/i;
 const mats = new Map();
 function material(id, q) {
   const key = `${id}|${q.m}`; if (mats.has(key)) return mats.get(key);
   let m; const col = TINT[id]?.[q.m], o = { color: col ?? new T.Color().setRGB(...q.kd, T.SRGBColorSpace) };
-  if (q.map) { const t = picture(`mebel/mebel-${q.map}`, { colorSpace: T.SRGBColorSpace, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: 8 }, () => { if (m.userData.late) { m.map = t; m.color.set('#fff'); m.needsUpdate = true; } }); o.map = t; if (q.al) { o.alphaTest = 0.4; o.side = T.DoubleSide; } }
+  if (q.map && id !== 'corner') { const t = picture(`mebel/mebel-${q.map}`, { colorSpace: T.SRGBColorSpace, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: 8 }, () => { if (m.userData.late) { m.map = t; m.color.set('#fff'); m.needsUpdate = true; } }); o.map = t; if (q.al) { o.alphaTest = 0.4; o.side = T.DoubleSide; } }
   if (/shade|lamp_tile/i.test(q.m)) m = lampShade;
   else if (/mirror|reflect/i.test(q.m)) m = std({ color: '#c8d0d2', metalness: 1, roughness: 0.04 });
   else if (/screen|cooker/i.test(q.m) || id === 'cooktop') m = std({ ...o, color: '#111', map: id === 'cooktop' ? o.map : null, roughness: 0.08 });
@@ -80,6 +80,8 @@ const make = {
   dresser(m, p, l = 1.4) { m('dresser', 0, 0, 0, 0, [l / 1.605, 1, 0.85]); m('plant2', l / 2 - 0.24, 0.81, 0, 0, 0.45); },
   chest(m, p, l = 1.4) { m('dresser', 0, 0, 0, 0, [l / 1.605, 1, 0.85]); },
   sofa(m, p, l = 1.95) { m('sofa', 0, 0, 0, 0, [l / 2.01, 0.96, 0.9]); },
+  corner(m, p, l = 2.65, side = 1, d = 1.75) { m('corner', 0, 0, 0, 0, [(side * l) / 2.3, 1, d / 1.6]); }, // G shaklidagi divan
+  panel(m, p, l = 2.6) { p(X.oak, bx(l, 1.15, 0.15), 0, 0.575, 0); },
   arm(m) { m('arm', 0, 0, 0, 0, 0.95); }, arm2(m) { m('arm2', 0, 0, 0); },
   tv(m, p, l = 1.4) { m('tvstand', 0, 0, 0, 0, [l / 1.351, 0.85, 0.76]); m('tv', 0, 0.68, -0.12, 0, 1.15); },
   tvwall(m) { m('tv', 0, 0.95, 0, 0, 1.15); },
@@ -87,7 +89,7 @@ const make = {
   bookcase(m) { m('bookcase', 0, 0, 0, 0, [1, 0.98, 0.9]); },
   table(m, p, l = 1.4, n = 4) { // n: stullar soni; stol orqasi (-z) devorga
     m('table', 0, 0, 0, 0, [l / 1.5, 1, 1.05]); const at = l / 4 + 0.02, front = [[-at, 0.5, 180], [at, 0.5, 180]], ends = [[l / 2 + 0.2, 0, -90], [-l / 2 - 0.2, 0, 90]];
-    for (const [x, z, a] of [...front, ...ends].slice(0, n)) m('chair', x, 0, z, a); m('apples', 0, 0.75, -0.08, 0, 0.8);
+    for (const [x, z, a] of n === 5 ? [[0, 0.46, 180], ...ends] : [...front, ...ends].slice(0, n)) m('chair', x, 0, z, a); m('apples', 0, 0.75, -0.08, 0, 0.8);
   },
   table2(m, p, l = 0.9) { m('table', 0, 0, 0, 0, [l / 1.5, 1, 0.95]); for (const s of [1, -1]) m('chair', s * (l / 2 + 0.17), 0, 0, -90 * s); m('apples', 0, 0.75, -0.05, 0, 0.7); },
   kitchen(m, p, run = 'FHDSCB') {
@@ -152,17 +154,17 @@ export function joinFurniture(items, paint = true) {
 export function furnish(plan, light = false, tall = 0) {
   const g = new T.Group(), boxes = (g.userData.boxes = []), b3 = new T.Box3(), by = new Map(), o = new T.Object3D(), c = new T.Object3D(); o.add(c);
   const roomAt = (x, z) => plan.list.findIndex((q) => q.parts.some(([a, b, w, d]) => x > a && x < a + w && z > b && z < b + d));
-  const one = (t, x, z, a, l, n, y0 = 0.015) => {
+  const one = (t, x, z, a, l, n, d, y0 = 0.015) => {
     if (!ready) return; // hali yuklanmoqda: kelishi bilan main.js xonadonni qayta yig'adi
-    const area = new T.Box3(), put = (mat, geo) => { const k = (light ? lite(geo) : geo).clone(); k.applyMatrix4(c.matrixWorld); if (!k.index) k.setIndex([...Array(k.attributes.position.count).keys()]); k.computeBoundingBox(); area.union(b3.copy(k.boundingBox)); k.userData = { room: roomAt(x, z) }; if (!by.has(mat)) by.set(mat, []); by.get(mat).push(k); };
+    const area = new T.Box3(), put = (mat, geo) => { const k = (light ? lite(geo) : geo).clone(); k.applyMatrix4(c.matrixWorld); if (!k.index) k.setIndex([...Array(k.attributes.position.count).keys()]); if (c.matrixWorld.determinant() < 0) { const i = k.index.array; for (let j = 0; j < i.length; j += 3) [i[j], i[j + 1]] = [i[j + 1], i[j]]; } k.computeBoundingBox(); area.union(b3.copy(k.boundingBox)); k.userData = { room: roomAt(x, z) }; if (!by.has(mat)) by.set(mat, []); by.get(mat).push(k); };
     const at = (px, py, pz, ry, s) => { o.position.set(x, y0, z); o.rotation.y = T.MathUtils.degToRad(a); c.position.set(px, py, pz); c.rotation.set(0, T.MathUtils.degToRad(ry), 0); Array.isArray(s) ? c.scale.set(...s) : c.scale.setScalar(s); o.updateMatrixWorld(true); };
     const m = (id, px, py, pz, ry = 0, s = 1) => { at(px, py, pz, ry, s); for (const [mat, geo] of model(id)) put(mat, geo); };
     const p = (mat, geo, px, py, pz) => { at(px, py, pz, 0, 1); put(mat, geo); };
     if (t === 'curtain') { p(CURTAIN, drape(l, tall ? tall - 0.03 : undefined), 0, 0, 0); return; }
-    make[t](m, p, l, n); if (!SOFT.has(t)) boxes.push([area.min.x, area.min.z, area.max.x - area.min.x, area.max.z - area.min.z]);
+    make[t](m, p, l, n, d); if (!SOFT.has(t)) boxes.push([area.min.x, area.min.z, area.max.x - area.min.x, area.max.z - area.min.z]);
     if (t === 'rug') { const w = Math.abs(a) % 180 === 90 ? [0.5, 0.94] : [0.94, 0.5]; boxes.push([x - w[0] / 2, z - w[1] / 2, ...w]); }
   };
-  for (const [t, x, z, a, l, n] of plan.furniture) one(t, x, z, a, l, n);
+  for (const q of plan.furniture) one(...q);
   // pardalar: har deraza yonida, xona tomonda
   const inRoom = (x, z) => plan.list.find((q) => q.f === 'wood' && q.parts.some(([a, b, w, d]) => x > a && x < a + w && z > b && z < b + d));
   for (const q of plan.opens) if (q.t === 'win') { const [x, z, w, d] = q.r, h = w > d, L = h ? w : d; for (const s of [1, -1]) { const px = h ? x + w / 2 : s > 0 ? x + w + 0.09 : x - 0.09, pz = h ? (s > 0 ? z + d + 0.09 : z - 0.09) : z + d / 2; if (inRoom(px, pz)) for (const e of [-1, 1]) { const off = e * (L / 2 - 0.04); if (inRoom(h ? px + off : px, h ? pz : pz + off)) one('curtain', h ? px + off : px, h ? pz : pz + off, h ? 0 : 90, 0.34); } } }

@@ -71,11 +71,11 @@ export async function buildSite(scene) {
   const pool = new T.MeshBasicMaterial({ map: glow, color: '#ffc27a', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, fog: false });
   const pools = new T.InstancedMesh(new T.PlaneGeometry(13, 13).rotateX(-Math.PI / 2), pool, inst.Chiroq.length); inst.Chiroq.forEach(([x, , z, a], i) => { o.position.set(x + Math.cos(a) * 0.7, 0.24, z - Math.sin(a) * 0.7); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); pools.setMatrixAt(i, o.matrix); }); pools.frustumCulled = false; root.add(pools);
 
-  // Chiroq nuri: fonar ostidagi aniq konus. Cheti yumshoq, pastga qarab so'nadi
+  // Chiroq nuri: fonar ostida ko'rinib turadigan nur. Chetida chiziq yo'q: o'rtasi zich, yonga va pastga asta so'nadi
   const beam = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.FrontSide, uniforms: { k: { value: 0 } },
-    vertexShader: 'varying vec3 n,e; varying float y; void main(){ y=uv.y; vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.); n=mat3(modelViewMatrix)*mat3(instanceMatrix)*normal; e=-p.xyz; gl_Position=projectionMatrix*p; }',
-    fragmentShader: 'varying vec3 n,e; varying float y; uniform float k; void main(){ float a=abs(dot(normalize(n),normalize(e))); gl_FragColor=vec4(vec3(1.,.74,.42)*k*pow(a,2.2)*(y*y*.9+.06*y)*smoothstep(7.,18.,length(e))*exp(-length(e)/170.),1.); }' });
-  const cone = new T.CylinderGeometry(0.1, 2.5, 4.6, 28, 1, true).translate(0.64, 2.36, 0), beams = new T.InstancedMesh(cone, beam, inst.Chiroq.length); inst.Chiroq.forEach(([x, y, z, a, k], i) => { o.position.set(x, y, z); o.rotation.set(0, a, 0); o.scale.setScalar(k); o.updateMatrix(); beams.setMatrixAt(i, o.matrix); }); watch(beams); beams.visible = false; root.add(beams);
+    vertexShader: 'varying vec3 q,l,e; varying float y; void main(){ y=uv.y; q=vec3(position.x-.64,0.,position.z); vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.); e=-p.xyz; l=e*(mat3(modelViewMatrix)*mat3(instanceMatrix)); gl_Position=projectionMatrix*p; }',
+    fragmentShader: 'varying vec3 q,l,e; varying float y; uniform float k; void main(){ vec3 n=normalize(vec3(0.,.64,0.)+normalize(q+vec3(1e-5,0.,0.))); float a=abs(dot(n,normalize(l))); a=smoothstep(.0,1.,a); a=pow(a,3.); gl_FragColor=vec4(vec3(1.,.74,.42)*k*a*(y*y*y*.85+.16*y*smoothstep(0.,.45,y))*smoothstep(7.,18.,length(e))*exp(-length(e)/170.),1.); }' });
+  const cone = new T.CylinderGeometry(0.16, 3.1, 4.6, 40, 1, true).translate(0.64, 2.36, 0), beams = new T.InstancedMesh(cone, beam, inst.Chiroq.length); inst.Chiroq.forEach(([x, y, z, a, k], i) => { o.position.set(x, y, z); o.rotation.set(0, a, 0); o.scale.setScalar(k); o.updateMatrix(); beams.setMatrixAt(i, o.matrix); }); watch(beams); beams.visible = false; root.add(beams);
 
   return {
     parked, forest, detail: 1, // sekin videokartada kamayadi: qalin barglar faqat yaqinda chiziladi
