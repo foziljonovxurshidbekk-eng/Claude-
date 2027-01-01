@@ -1,7 +1,7 @@
 // MEBEL: haqiqiy 3D modellar (src/mebel, mualliflari public/mebel-litsenziya.txt da). Joylashuvi src/plans.js da.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { roomLit, canvasTex, box } from './kit.js';
+import { roomLit, canvasTex, box, M } from './kit.js';
 import { bytes } from './tex.js';
 import { picture } from './ktx.js';
 const files = import.meta.glob('./mebel/model/*.json', { import: 'default' });
@@ -24,7 +24,7 @@ const rugT = canvasTex(1024, (g, s) => {
 const std = (o) => roomLit(new T.MeshStandardMaterial(o));
 const FAB = { bumpMap: weave, bumpScale: 1.4, roughness: 0.96 };
 export const lampShade = new T.MeshStandardMaterial({ color: '#f3e6cf', roughness: 0.9, emissive: '#ffc983', emissiveIntensity: 0, side: T.DoubleSide });
-const X = { white: std({ color: '#eceae6', roughness: 0.45 }), steel: std({ color: '#b9bec1', metalness: 0.9, roughness: 0.28 }), dark: std({ color: '#26282a', roughness: 0.45 }), oak: std({ color: '#a5825c', roughness: 0.6 }), stone: std({ color: '#55575a', roughness: 0.35 }), rug: std({ map: rugT, roughness: 1 }) };
+const X = { white: std({ color: '#eceae6', roughness: 0.45 }), steel: std({ color: '#b9bec1', metalness: 0.9, roughness: 0.28 }), dark: std({ color: '#26282a', roughness: 0.45 }), oak: std({ color: '#a5825c', roughness: 0.6 }), stone: std({ color: '#55575a', roughness: 0.35 }), rug: std({ map: rugT, roughness: 1 }), rug2: std({ color: '#8d8a83', ...FAB }), wood: M.door, black: std({ color: '#0d0f10', roughness: 0.1 }), top: std({ color: '#d9d6cf', roughness: 0.3 }), splash: std({ color: '#cfcbc2', roughness: 0.35 }), glowstrip: lampShade };
 const goods = ['#a8483a', '#c99a45', '#3f7391', '#5f8a53', '#dcd5c6'].map((c) => std({ color: c, roughness: 0.6 }));
 // Rang uyg'unligi: iliq kulrang mato, eman, oq fasad
 const TINT = {
@@ -70,7 +70,7 @@ function model(id) {
 const bx = (w, h, d) => box(w, h, d, 0, 0, 0);
 
 // --- to'plamlar. m(model, x, y, z, burilish, [kattalik]) — tayyor model; p(material, shakl, x, y, z) — oddiy qism
-const MOD = { F: 0.72, H: 0.6, D: 0.6, S: 0.6, B: 0.6, C: 0.6, W: 0.62 }; // oshxona bo'laklari
+let IN = false, HT = 2.38; // baland mebelning tepasi: ichkarida yurganda shift, tepadan ko'rinishda devor kesimi
 const make = {
   bed(m, p, w = 1.75) { const k = w / 1.889; m('bed', 0, 0, 0, 0, [k, 0.95, 0.94]); },
   bed2(m, p, w = 1.8) { const k = w / 2.022; m('bed2', 0, 0, 0, 0, [k, k, 0.93]); },
@@ -81,25 +81,59 @@ const make = {
   chest(m, p, l = 1.4) { m('dresser', 0, 0, 0, 0, [l / 1.605, 1, 0.85]); },
   sofa(m, p, l = 1.95) { m('sofa', 0, 0, 0, 0, [l / 2.01, 0.96, 0.9]); },
   corner(m, p, l = 2.65, side = 1, d = 1.75) { m('corner', 0, 0, 0, 0, [(side * l) / 2.3, 1, d / 1.6]); }, // G shaklidagi divan
-  panel(m, p, l = 2.6) { p(X.oak, bx(l, 1.15, 0.15), 0, 0.575, 0); },
+  panel(m, p, l = 2.6) { p(X.wood, bx(l, 1.15, 0.15), 0, 0.575, 0); },
   arm(m) { m('arm', 0, 0, 0, 0, 0.95); }, arm2(m) { m('arm2', 0, 0, 0); },
   tv(m, p, l = 1.4) { m('tvstand', 0, 0, 0, 0, [l / 1.351, 0.85, 0.76]); m('tv', 0, 0.68, -0.12, 0, 1.15); },
   tvwall(m) { m('tv', 0, 0.95, 0, 0, 1.15); },
   rug(m, p, l = 2.4) { p(X.rug, new T.PlaneGeometry(l, l * 0.68).rotateX(-Math.PI / 2), 0, 0.022, 0); m('coffee', 0, 0.01, 0, 0, [0.78, 0.85, 0.72]); },
-  bookcase(m) { m('bookcase', 0, 0, 0, 0, [1, 0.98, 0.9]); },
+  bookcase(m, p) { m('bookcase', 0, 0, 0, 0, [1, 0.98, 0.9]); p(X.white, bx(0.9, HT - 2.18, 0.28), 0, (HT + 2.18) / 2, -0.005); },
   table(m, p, l = 1.4, n = 4) { // n: stullar soni; stol orqasi (-z) devorga
     m('table', 0, 0, 0, 0, [l / 1.5, 1, 1.05]); const at = l / 4 + 0.02, front = [[-at, 0.5, 180], [at, 0.5, 180]], ends = [[l / 2 + 0.2, 0, -90], [-l / 2 - 0.2, 0, 90]];
     for (const [x, z, a] of n === 5 ? [[0, 0.46, 180], ...ends] : [...front, ...ends].slice(0, n)) m('chair', x, 0, z, a); m('apples', 0, 0.75, -0.08, 0, 0.8);
   },
   table2(m, p, l = 0.9) { m('table', 0, 0, 0, 0, [l / 1.5, 1, 0.95]); for (const s of [1, -1]) m('chair', s * (l / 2 + 0.17), 0, 0, -90 * s); m('apples', 0, 0.75, -0.05, 0, 0.7); },
-  kitchen(m, p, run = 'FHDSCB') {
-    let x = -[...run].reduce((s, k) => s + MOD[k], 0) / 2; const y2 = 1.45;
-    [...run].forEach((k, i) => { const w = MOD[k], c = x + w / 2; x += w;
-      if (k === 'F') { m('fridge', c, 0, 0.02, 0, [0.78, 1.08, 0.7]); return; } if (k === 'H') { m('high', c, 0, 0); return; }
-      if (k === 'W') { m('washer', c, 0, 0); p(X.stone, bx(w, 0.04, 0.62), c, 0.865, 0); } else m({ D: 'drawers', S: 'sinkcab', B: 'base', C: 'drawers' }[k], c, 0, 0);
-      if (k === 'C') { m('cooktop', c, 0.886, 0); m('hood', c, y2 + 0.08, -0.14); } else m(k === 'S' && run.length > 5 ? 'glasscab' : 'upper', c, y2, -0.1);
-      if (k === 'B') m('kettle', c, 0.886, -0.05, 30);
-    });
+  /** Oshxona devordan devorgacha: bo'laklar eni uzunlikka moslanadi, ustki shkaflar shiftgacha. K burchak, F muzlatgich, H pech ustuni, P tor shkaf, S moyka, C plita, W va B pastki shkaf. */
+  kitchen(m, p, len, run) {
+    const want = { F: 0.6, H: 0.6, P: 0.42, K: 0.62, S: 0.7, C: 0.6, W: 0.6, B: 0.55 }, fix = { F: 1, K: 1, C: 1 }, sum = (q) => [...run].reduce((s, k) => s + (q(k) ? want[k] : 0), 0), flex = (len - sum((k) => fix[k])) / sum((k) => !fix[k]), top = HT;
+    let x = -len / 2; const spans = [], part = (mat, a, c, y0, y1, z0, z1) => p(mat, bx(c - a, y1 - y0, z1 - z0), (a + c) / 2, (y0 + y1) / 2, (z0 + z1) / 2), G = 0.004;
+    const front = (mat, a, c, y0, y1, z) => part(mat, a + G, c - G, y0 + G, y1 - G, z, z + 0.018);
+    for (const k of run) { const w = want[k] * (fix[k] ? 1 : flex), a = x, c = (x += w);
+      if (k === 'F' || k === 'H' || k === 'P') { // baland ustun
+        part(X.dark, a + 0.004, c - 0.004, 0, top - 0.02, -0.3, 0.28); part(X.white, a, c, top - 0.02, top, -0.3, 0.285); part(X.white, a, a + 0.016, 0.08, top, -0.3, 0.285); part(X.white, c - 0.016, c, 0.08, top, -0.3, 0.285);
+        for (const [y0, y1] of k === 'F' ? [[0.08, 0.8], [0.8, 2.12], [2.12, top]] : k === 'H' ? [[0.08, 0.8], [1.78, 2.12], [2.12, top]] : [[0.08, 2.12], [2.12, top]]) front(X.white, a, c, y0, y1, 0.282);
+        if (k === 'H') for (const [y0, y1] of [[0.8, 1.38], [1.38, 1.78]]) { front(X.black, a, c, y0, y1, 0.284); part(X.steel, a + 0.06, c - 0.06, y1 - 0.07, y1 - 0.055, 0.32, 0.335); }
+        if (k === 'F') for (const y of [0.55, 0.86]) part(X.steel, c - 0.05, c - 0.035, y, y + 0.2 + (y > 0.6 ? 0.3 : 0), 0.3, 0.325);
+        continue;
+      }
+      spans.push([a, c, k]); part(X.dark, a, c, 0, 0.86, -0.3, 0.24);
+      if (k !== 'K') for (const [y0, y1] of k === 'C' || k === 'B' ? [[0.1, 0.45], [0.45, 0.82]] : [[0.1, 0.82]]) { const n = k === 'S' && c - a > 0.62 ? 2 : 1; for (let i = 0; i < n; i++) front(X.wood, a + ((c - a) * i) / n, a + ((c - a) * (i + 1)) / n, y0, y1, 0.262); part(X.dark, a, c, 0.1, 0.84, 0.24, 0.26); }
+      if (!IN) { if (k === 'C') m('cooktop', (a + c) / 2, 0.905, -0.02); continue; } // tepadan qaralganda ustki shkaf stolni to'smaydi
+      const u = Math.max(1, Math.round((c - a) / 0.62)); part(X.dark, a, c, 1.5, top, -0.3, 0.03); // ustki shkaf
+      for (const [y0, y1] of [[1.48, 2.12], [2.12, top]]) for (let i = 0; i < u; i++) front(X.white, a + ((c - a) * i) / u, a + ((c - a) * (i + 1)) / u, y0, y1, 0.032);
+      if (k === 'C') { const q = (a + c) / 2; m('cooktop', q, 0.905, -0.02); part(X.steel, a + 0.03, c - 0.03, 1.455, 1.48, -0.28, 0.06); }
+    }
+    if (!spans.length) return; const [a, c] = [spans[0][0], spans.at(-1)[1]], S = spans.find((q) => q[2] === 'S'), sx = S && (S[0] + S[1]) / 2;
+    for (const [u, w] of [[a - 0.003, a + 0.012], [c - 0.012, c + 0.003]]) { part(X.white, u, w, 0, 0.862, -0.3, 0.28); if (IN) part(X.white, u, w, 1.48, top, -0.3, 0.05); }
+    part(X.splash, a, c, 0.9, 1.5, -0.3, -0.288); if (IN) part(X.glowstrip, a + 0.02, c - 0.02, 1.47, 1.478, -0.02, 0);
+    if (!S) part(X.top, a, c, 0.862, 0.9, -0.3, 0.3);
+    else { // moyka o'rni stol ustida ochiq
+      const r = 0.25; part(X.top, a, sx - r, 0.862, 0.9, -0.3, 0.3); part(X.top, sx + r, c, 0.862, 0.9, -0.3, 0.3); part(X.top, sx - r, sx + r, 0.862, 0.9, -0.3, -0.19); part(X.top, sx - r, sx + r, 0.862, 0.9, 0.2, 0.3);
+      part(X.steel, sx - r, sx + r, 0.861, 0.866, -0.19, 0.2); for (const [q, w] of [[sx - r, sx - r + 0.012], [sx + r - 0.012, sx + r]]) part(X.steel, q, w, 0.865, 0.904, -0.19, 0.2); part(X.steel, sx - r, sx + r, 0.865, 0.904, -0.19, -0.178); part(X.steel, sx - r, sx + r, 0.865, 0.904, 0.188, 0.2);
+      p(X.steel, new T.CylinderGeometry(0.014, 0.016, 0.26, 14), sx, 1.03, -0.235); p(X.steel, new T.TorusGeometry(0.08, 0.012, 10, 20, Math.PI).rotateY(Math.PI / 2), sx, 1.16, -0.155); p(X.steel, new T.CylinderGeometry(0.012, 0.012, 0.05, 12), sx, 1.135, -0.075);
+    }
+    const B = spans.find((q) => q[2] === 'B'); if (B) m('kettle', (B[0] + B[1]) / 2, 0.9, -0.08, 30);
+  },
+  /** O'rnatma garderob: eni devorga, bo'yi shiftga taqaladi. */
+  closet(m, p, l) {
+    const n = Math.max(2, Math.round(l / 0.5)), w = l / n; p(X.dark, bx(l - 0.03, HT - 0.02, 0.56), 0, HT / 2 - 0.01, -0.02); for (const e of [-1, 1]) p(X.white, bx(0.018, HT, 0.585), e * (l / 2 - 0.009), HT / 2, -0.007); p(X.white, bx(l, 0.02, 0.575), 0, HT - 0.01, -0.012); p(X.white, bx(l, 0.07, 0.575), 0, 0.035, -0.012);
+    for (let i = 0; i < n; i++) { const x = -l / 2 + w * (i + 0.5), mat = i === 0 || i === n - 1 || n < 4 ? X.white : X.wood; for (const [a, b] of [[0.07, 2.3], [2.3, HT]]) if (b - a > 0.05) p(mat, bx(w - 0.008, b - a - 0.008, 0.02), x, (a + b) / 2, 0.275); p(X.dark, bx(0.012, 0.5, 0.02), x + (i % 2 ? -1 : 1) * (w / 2 - 0.045), 1.1, 0.293); }
+  },
+  /** Kirish eshigi yonidagi joy: o'rindiq, tagida oyoq kiyim, ustida ilgich, tepasi yopiq shkaf. */
+  entry(m, p, l) {
+    const b = bx; p(X.wood, b(l, HT, 0.02), 0, HT / 2, -0.18); p(X.white, b(l, HT - 2.05, 0.34), 0, (HT + 2.05) / 2, 0); for (let i = 1; i < 3; i++) p(X.dark, b(0.004, HT - 2.05, 0.004), -l / 2 + (l * i) / 3, (HT + 2.05) / 2, 0.171);
+    p(X.wood, b(l, 0.04, 0.36), 0, 0.45, 0.01); p(X.white, b(l, 0.025, 0.34), 0, 0.04, 0); p(X.white, b(l, 0.02, 0.34), 0, 0.245, 0); for (const x of [-l / 2 + 0.0125, 0, l / 2 - 0.0125]) p(X.white, b(0.025, 0.43, 0.34), x, 0.215, 0);
+    p(X.rug2, b(l - 0.04, 0.05, 0.34), 0, 0.495, 0.01); for (const x of [-l / 4, l / 4]) for (const y of [0.053, 0.256]) m('shoes', x, y, 0, 0, 0.8);
+    for (let i = 0; i < 6; i++) p(X.dark, b(0.02, 0.05, 0.05), -l / 2 + (l * (i + 0.5)) / 6, 1.75, -0.145); m('clothes', -l / 5, 0.78, -0.02, 0, [0.9, 0.85, 0.6]);
   },
   tub(m, p, l = 1.5) { m('bath', 0, 0, 0, 0, [l / 1.801, 0.88, 1]); }, toilet(m) { m('toilet', 0, 0, 0, 0, [0.84, 1, 0.76]); },
   basin(m, p, l = 0.6) { m('vanity', 0, 0, 0, 0, [l / 0.904, 0.92, 0.66]); p(X.steel, bx(l * 0.9 + 0.03, 0.83, 0.02), 0, 1.6, -0.215); p(mirror, bx(l * 0.9, 0.8, 0.01), 0, 1.6, -0.2); },
@@ -154,6 +188,7 @@ export function joinFurniture(items, paint = true) {
 export function furnish(plan, light = false, tall = 0) {
   const g = new T.Group(), boxes = (g.userData.boxes = []), b3 = new T.Box3(), by = new Map(), o = new T.Object3D(), c = new T.Object3D(); o.add(c);
   const roomAt = (x, z) => plan.list.findIndex((q) => q.parts.some(([a, b, w, d]) => x > a && x < a + w && z > b && z < b + d));
+  IN = !!tall; HT = tall ? tall - 0.02 : 2.38;
   const one = (t, x, z, a, l, n, d, y0 = 0.015) => {
     if (!ready) return; // hali yuklanmoqda: kelishi bilan main.js xonadonni qayta yig'adi
     const area = new T.Box3(), put = (mat, geo) => { const k = (light ? lite(geo) : geo).clone(); k.applyMatrix4(c.matrixWorld); if (!k.index) k.setIndex([...Array(k.attributes.position.count).keys()]); if (c.matrixWorld.determinant() < 0) { const i = k.index.array; for (let j = 0; j < i.length; j += 3) [i[j], i[j + 1]] = [i[j + 1], i[j]]; } k.computeBoundingBox(); area.union(b3.copy(k.boundingBox)); k.userData = { room: roomAt(x, z) }; if (!by.has(mat)) by.set(mat, []); by.get(mat).push(k); };

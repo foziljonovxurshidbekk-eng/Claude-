@@ -36,12 +36,12 @@ export function interior(unit, light = false, tall = 0) {
   const { plan } = unit, g = new T.Group(), b = new Batch();
   for (const q of plan.list) for (const [x, z, w, d] of q.parts) { b.box(q.n === 'Mehmonxona' ? M.parquet : M[q.f], w, 0.02, d, x + w / 2, 0.005, z + d / 2); b.box(M.band, w + 0.3, 0.2, d + 0.3, x + w / 2, -0.11, z + d / 2); }
   plan.walls.forEach((r) => wallBox(b, r)); plan.cols.forEach(([x, z, w, d]) => wallBox(b, [x - 0.002, z - 0.002, w + 0.004, d + 0.004]));
-  for (const o of plan.opens) { addOpening(b, o, H, { wall: M.wall, cap: tall ? null : M.cap, inside: true, shut: !!tall && o.t === 'entry' }); b.box(o.t === 'entry' ? M.hall : M.wood, o.r[2], 0.02, o.r[3], o.r[0] + o.r[2] / 2, 0.004, o.r[1] + o.r[3] / 2); }
+  for (const o of plan.opens) { addOpening(b, o, H, { wall: M.wall, cap: tall ? null : M.cap, inside: true, shut: !!tall && o.t === 'entry', leaf: !tall }); b.box(o.t === 'entry' ? M.hall : M.wood, o.r[2], 0.02, o.r[3], o.r[0] + o.r[2] / 2, 0.004, o.r[1] + o.r[3] / 2); }
   finish(b, plan); H = CUT;
   if (tall) { const [x1, z1, x2, z2] = outerBox(plan); for (const q of plan.list) for (const [x, z, w, d] of q.parts) { const a = Math.max(x1, x - 0.3), c = Math.max(z1, z - 0.3), e = Math.min(x2, x + w + 0.3), f = Math.min(z2, z + d + 0.3); b.box(M.ceil, e - a, 0.4, f - c, (a + e) / 2, tall + 0.2, (c + f) / 2); } }
   if (plan.balcony) addBalcony(b, plan.balcony, (plan.balcony.loggia ? 6 : 4) * (unit.floor % 2 ? -1 : 1) * (plan.z + plan.balcony.r[1] < 4 ? 1 : -1)); // taroqlar: 4 ta (1 xonalida 6), juft qavatda tashqaridan qaraganda chapda, toqda o'ngda
   // yurish xaritasi uchun: ochiq eshik tabaqalari
-  g.userData.leaves = plan.opens.filter((o) => o.s && o.t !== 'gap' && !(tall && o.t === 'entry')).flatMap((o) => { const [x, z, w, d] = o.r, h = w > d, L = h ? w : d, t = h ? d : w; return (o.two ? [[0, L / 2], [1, L / 2]] : [[o.h ?? 0, L]]).map(([e, l]) => { const u = e ? L - 0.05 : 0, a = o.s > 0 ? t : -l; return h ? [x + u, z + a, 0.05, l] : [x + a, z + u, l, 0.05]; }); });
+  g.userData.leaves = plan.opens.filter((o) => !tall && o.s && o.t !== 'gap').flatMap((o) => { const [x, z, w, d] = o.r, h = w > d, L = h ? w : d, t = h ? d : w; return (o.two ? [[0, L / 2], [1, L / 2]] : [[o.h ?? 0, L]]).map(([e, l]) => { const u = e ? L - 0.05 : 0, a = o.s > 0 ? t : -l; return h ? [x + u, z + a, 0.05, l] : [x + a, z + u, l, 0.05]; }); });
   g.add(b.build());
   const furniture = furnish(plan, light, tall); g.add(furniture); g.position.set(plan.x, 0, plan.z);
 

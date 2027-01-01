@@ -81,7 +81,7 @@ export const OPEN = { win: [0.04, 2.96], bdoor: [0.04, 2.96], stair: [0.9, 2.4],
 const isGlass = (t) => !['door', 'entry', 'gap'].includes(t);
 
 /** Teshik atrofi: tag devor, peshtoq, rom va shisha yoki ochiq eshik. r — [x, z, w, d]. */
-export function addOpening(b, o, H, { wall, under = wall, cap, inside = false, shut = false }) {
+export function addOpening(b, o, H, { wall, under = wall, cap, inside = false, shut = false, leaf: withLeaf = true }) {
   const [x, z, w, d] = o.r, horiz = w > d, L = horiz ? w : d, t = horiz ? d : w; let [y0, y1] = OPEN[o.t]; y1 = Math.min(y1, H);
   // a: teshik bo'ylab masofa, off: devor o'qidan chetlanish
   const put = (m, a, c, lo, hi, th, off = 0) => { if (c - a < 0.001 || hi - lo < 0.001) return; const u = (a + c) / 2, y = (lo + hi) / 2; if (horiz) b.box(m, c - a, hi - lo, th, x + u, y, z + d / 2 + off); else b.box(m, th, hi - lo, c - a, x + w / 2 + off, y, z + u); };
@@ -92,6 +92,7 @@ export function addOpening(b, o, H, { wall, under = wall, cap, inside = false, s
     if (H <= y1 + 0.01 && cap) return;
     put(M.door, 0, 0.04, 0, y1, t + 0.05); put(M.door, L - 0.04, L, 0, y1, t + 0.05); put(M.door, 0.04, L - 0.04, y1 - 0.04, y1, t + 0.05); // eshik romi
     if (shut) { put(M.door, 0.04, L - 0.04, 0, y1 - 0.04, 0.05); return; }
+    if (!withLeaf) return; // ichkarida yurganda eshik tabaqasi yo'q, faqat rom
     for (const [hinge, len] of o.two ? [[0, L / 2], [1, L / 2]] : [[o.h ?? 0, L]]) { // ochiq tabaqa
       const leaf = len - 0.05, u = hinge ? L - 0.03 : 0.03, off = o.s * (leaf / 2 + t / 2);
       if (horiz) b.box(M.door, 0.045, y1 - 0.04, leaf, x + u, y1 / 2, z + d / 2 + off); else b.box(M.door, leaf, y1 - 0.04, 0.045, x + w / 2 + off, y1 / 2, z + u);
