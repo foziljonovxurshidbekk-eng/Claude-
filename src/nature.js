@@ -22,13 +22,20 @@ export function patch(m, body, uniforms = {}, extra = '') {
 }
 
 // --- barglar
+/** Barg yaltiramaydi: quyoshga qarab turganda oqarib ketmaydi. O'rniga nur bargdan o'tib, o'z yashilida biroz yorishadi; juda yorug' joyi rangini yo'qotmaydi. */
+export const leafLight = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    { float dry=1.-snowU; reflectedLight.directSpecular*=.04; reflectedLight.indirectSpecular*=mix(.5,.12,dry);
+      #ifdef USE_FOG
+      reflectedLight.directDiffuse*=1.+vec3(.34,.3,.12)*dry*pow(max(dot(normalize(vFogW),hazeS.xyz),0.),3.);
+      #endif
+      float l=dot(reflectedLight.directDiffuse,vec3(.25,.65,.1)); reflectedLight.directDiffuse*=mix(1.,1./(1.+max(0.,l-.16)*2.2),dry); }`); };
 const texs = {}; export const leafTex = (name) => (texs[name] ??= load(name, { colorSpace: T.SRGBColorSpace }));
 export const leafMat = (name, color) => {
   const m = new T.MeshStandardMaterial({ defines: { STANDARD: '', OUTSIDE: '' }, map: leafTex(name), color, roughness: 0.95, side: T.DoubleSide, shadowSide: T.DoubleSide, alphaTest: 0.38, envMapIntensity: 0.85 });
   // uzoqda barglar yo'qolib ketmasin: kichik mip'da shaffoflik kuchaytiriladi. Har daraxt rangi biroz farq qiladi. Qor ustki yuzaga tushadi
   patch(m, `{ vec2 q=fwidth(vMapUv)*512.; diffuseColor.a*=1.+max(0.,log2(max(q.x,q.y)))*.32; float v=nn(vW.xz*.11+4.)+.35*nn(vW.xz*1.3); diffuseColor.rgb*=mix(vec3(.92,.96,.78),vec3(1.18,1.1,.88),v/1.35); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.93),snowU*smoothstep(.25,.7,nn(vW.xz*3.+vW.y*2.))*.85); }`);
   // Normal doim tojdan tashqariga qaraydi: orqasi ko'ringan barg teskari ag'darilib qorayib qolmaydi
-  const base = m.onBeforeCompile; m.onBeforeCompile = (s) => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal*=faceDirection;'); };
+  const base = m.onBeforeCompile; m.onBeforeCompile = (s) => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal*=faceDirection;'); leafLight(s); };
   return m;
 };
 export const LEAF = [['barg_ash', '#b3b8a6'], ['barg_oak', '#a3ad9a'], ['barg_terak', '#a9b3a0'], ['barg_ash', '#8f9c88']];
