@@ -2,7 +2,7 @@
 // Bir marta hisoblanib 3D to'rga yoziladi; shaderda quyoshdan boshqa hamma yorug'lik shunga ko'paytiriladi. Manbasiz yorug'lik yo'q.
 import * as T from 'three';
 import { HOUSE } from './plans.js';
-import { BLOCKS } from './data.js';
+import { BLOCKS, HAZE, hazeDist } from './data.js';
 
 const LO = [-184, 0, -76], HI = [226, 24, 62], N = [205, 12, 69];
 const shared = (v) => { v.clone = () => v; return v; };
@@ -55,8 +55,7 @@ float sunShade( sampler2DShadow m, vec2 size, float k, float bias, float radius,
 \t\t#endif\n`).replace('\t\tRE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );\n\n\t}\n\t#pragma unroll_loop_end\n', (m, at, all) => (all.lastIndexOf('directionalLights[ i ]', at) > 0 ? m.replace('\t\tRE_Direct', '\t\t#if UNROLLED_LOOP_INDEX == 0\n\t\tRE_Direct').replace(');\n', ');\n\t\t#endif\n') : m)); }
 
 // HAVO: loyihadan uzoqlashgan sari hamma narsa tumanga singib ketadi (2-xarita chegarasidan narisi chizilmaydi). Quyosh tomonda tuman iliq va yorug'.
-export const HAZE = { x: [-160, 200], from: 165, to: 400 };
-export const hazeDist = (x, z) => Math.hypot(Math.max(HAZE.x[0] - x, 0, x - HAZE.x[1]), z);
+export { HAZE, hazeDist };
 const hz = shared(new T.Vector4(0, 1, 0, 0)), hc = shared(new T.Vector3());
 for (const id of ['basic', 'points', 'lambert', 'phong', 'standard', 'physical']) Object.assign(T.ShaderLib[id].uniforms, { hazeS: { value: hz }, hazeC: { value: hc } });
 T.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif\n';

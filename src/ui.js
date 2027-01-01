@@ -50,8 +50,7 @@ export function mountUI(app) {
   let last = null, seen = null, shown = 1, sec = 'A'; // shaxmatkada ko'rsatilgan blok
 
   const back = () => {
-    if (app.cam.making) app.cam.cancel = true;
-    else if (app.cam.on && app.cam.take) app.shoot();
+    if (app.cam.on && app.cam.recording) app.shoot();
     else if (app.cam.on) app.camera(false);
     else if (app.walk.on) app.pov(false);
     else if (s.view === 'unit') app.openFloor(s.block, s.floor);
@@ -133,25 +132,24 @@ export function mountUI(app) {
   const C = $('cam'), cam = app.cam, mmAt = (v) => 16 * (135 / 16) ** (v / 100), toAt = (mm) => (Math.log(mm / 16) / Math.log(135 / 16)) * 100, mAt = (v) => 0.3 * 1000 ** (v / 100), fromM = (m) => (Math.log(Math.min(m, 300) / 0.3) / Math.log(1000)) * 100;
   const SET = { mm: ['Obyektiv', 0, 100, 0.5, ['16 mm', '24', '35', '50', '85', '135 mm'], [0, 19, 36.7, 53.4, 78.3, 100]], f: ['Diafragma', 0, STOPS.length - 1, 1, ['f/1.2', 'f/16'], [0, 100]], focus: ['Fokus', 0, 100, 0.5, ['0.3 m', '300 m'], [0, 100]], ev: ['Yorqinlik', -3, 3, 0.1, ['-3', '0', '+3'], [0, 50, 100]] }; let seenCam = '', set = null, tip = 0;
   function camera(size) {
-    C.hidden = !cam.on; if (!cam.on) { C.innerHTML = ''; set = null; tip = 0; return; } if (dock) { dock = null; render(); } $('sky').hidden = !sky || cam.making;
-    const r = cam.recording, free = !document.body.classList.contains('steady'), how = free ? [`${cam.fly ? 'WASD uchish, E va Q baland-past' : 'WASD yurish'}, strelkalar: kamerani burish. Kvadrat chizing: kuzatuv`, `Surib qarang, dasta bilan ${cam.fly ? 'uching' : 'yuring'}. Bosing: fokus`] : ['Surib aylantiring. Bosing: fokus', 'Surib aylantiring. Bosing: fokus'];
+    C.hidden = !cam.on; if (!cam.on) { C.innerHTML = ''; set = null; tip = 0; return; } if (dock) { dock = null; render(); } $('sky').hidden = !sky;
+    const r = cam.recording, free = !document.body.classList.contains('steady'), how = free ? [`${cam.fly ? 'WASD: uchish. E va Q: baland-past. Strelkalar: burilish' : 'WASD: yurish. Strelkalar: atrofga qarash'}. Space: ${cam.video ? 'yozish' : 'surat'}`, `Surib qarang, dasta bilan ${cam.fly ? 'uching' : 'yuring'}. Bosing: fokus`] : ['Surib aylantiring. Bosing: fokus', 'Surib aylantiring. Bosing: fokus'];
     if (!tip) { tip = 1; setTimeout(() => { tip = 2; C.querySelector('.say .tip')?.parentElement.remove(); }, 9000); }
-    const say = cam.error ? esc(cam.error) : size ? `Surat tayyor: ${size.w} × ${size.h}` : cam.arm ? 'Kuzatiladigan narsani kvadrat bilan belgilang' : tip === 1 && !r && !cam.making ? `<span class="tip for-mouse">${how[0]}</span><span class="tip for-touch">${how[1]}</span>` : '';
-    const q = SET[set], bar = cam.making ? `<div class="make"><p>Video tayyorlanmoqda <b data-done>0%</b></p><div><i></i></div>${btn('stopfilm', 'Bekor qilish', null, 'class="pill"')}</div>`
-      : `${only('camera', I.back, 'Kameradan chiqish')}<div class="seg" role="group" aria-label="Rejim">${btn('kind:photo', 'Surat', !cam.video)}${btn('kind:video', 'Video', cam.video)}</div>
+    const say = cam.error ? esc(cam.error) : size ? `Surat tayyor: ${size.w} × ${size.h}` : cam.arm ? 'Kuzatiladigan narsani kvadrat bilan belgilang' : tip === 1 && !r ? `<span class="tip for-mouse">${how[0]}</span><span class="tip for-touch">${how[1]}</span>` : '';
+    const q = SET[set], bar = `${only('camera', I.back, 'Kameradan chiqish')}<div class="seg" role="group" aria-label="Rejim">${btn('kind:photo', 'Surat', !cam.video)}${btn('kind:video', 'Video', cam.video)}</div>
         <div class="vals">${Object.entries(SET).map(([k, [n]]) => `<button type="button" data-a="set:${k}" aria-expanded="${set === k}"><small>${n}</small><b data-v="${k}"></b></button>`).join('')}${btn('auto:all', 'Avto', cam.isAuto, 'class="pill"')}</div>
         <div class="more">${free ? only('track', I.track, cam.target ? "Kuzatuvni to'xtatish" : 'Kuzatuv', !!cam.target || cam.arm) : ''}${only('tall', cam.tall ? I.tall : I.wide, cam.tall ? "Bo'yiga: eniga o'girish" : "Eniga: bo'yiga o'girish")}${cam.video ? `<button type="button" data-a="big" class="round" aria-pressed="${cam.big}" title="Video o'lchami: Full HD yoki 4K" aria-label="4K"><i>4K</i></button>` : ''}${only('grid', I.grid, "Yordamchi to'r", cam.grid)}${only('sky', env.weather === 'clear' ? I[env.time] : I[env.weather], 'Kun vaqti va ob-havo', sky)}</div>
         ${cam.last ? `<button type="button" data-a="saved" class="last" aria-label="Oxirgi kadrni saqlash" title="Oxirgi kadrni saqlash">${cam.last.ext === 'jpg' ? `<img src="${cam.last.url}" alt="">` : `<video src="${cam.last.url}" muted autoplay loop playsinline></video>`}</button>` : ''}
-        <button type="button" data-a="shoot" class="shot${cam.video ? ' film' : ''}${r ? ' on' : ''}" aria-label="${cam.video ? (r ? "Yozishni to'xtatish" : 'Videoni boshlash') : 'Suratga olish'}" title="Enter"><i></i></button>`;
+        <button type="button" data-a="shoot" class="shot${cam.video ? ' film' : ''}${r ? ' on' : ''}" aria-label="${cam.video ? (r ? "Yozishni to'xtatish" : 'Videoni boshlash') : 'Suratga olish'}" title="Space"><i></i></button>`;
     C.innerHTML = uz(`<div class="view${cam.grid ? ' grid' : ''}${r ? ' rec' : ''}"><b></b><em hidden></em><u hidden></u>${r ? '<s data-time>0:00</s>' : ''}${say ? `<p class="say" role="status">${say}</p>` : ''}</div>
-      ${cam.fly && !cam.making ? `<div class="lift"><button type="button" data-lift="1" aria-label="Ko'tarilish">${I.up}</button><button type="button" data-lift="-1" aria-label="Pasayish">${I.down}</button></div>` : ''}
-      ${q && !cam.making ? `<div class="set"><span>${q[0]} <b data-v="${set}"></b></span><div><input type="range" data-k="${set}" min="${q[1]}" max="${q[2]}" step="${q[3]}" aria-label="${q[0]}"><p>${q[4].map((t, i) => `<small style="left:${q[5][i]}%">${t}</small>`).join('')}</p></div>${set === 'mm' ? '' : btn(`auto:${set}`, 'Avto', cam.auto[set], 'class="pill"')}</div>` : ''}<footer>${bar}</footer>`);
-    document.body.classList.toggle('dial', !!q && !cam.making); seenCam = ''; values(); app.reframe();
+      ${cam.fly ? `<div class="lift"><button type="button" data-lift="1" aria-label="Ko'tarilish">${I.up}</button><button type="button" data-lift="-1" aria-label="Pasayish">${I.down}</button></div>` : ''}
+      ${q ? `<div class="set"><span>${q[0]} <b data-v="${set}"></b></span><div><input type="range" data-k="${set}" min="${q[1]}" max="${q[2]}" step="${q[3]}" aria-label="${q[0]}"><p>${q[4].map((t, i) => `<small style="left:${q[5][i]}%">${t}</small>`).join('')}</p></div>${set === 'mm' ? '' : btn(`auto:${set}`, 'Avto', cam.auto[set], 'class="pill"')}</div>` : ''}<footer>${bar}</footer>`);
+    document.body.classList.toggle('dial', !!q); seenCam = ''; values(); app.reframe();
   }
   const place = (el, b) => { el.hidden = !b; if (b) Object.assign(el.style, { left: `${(b[0] - b[2] / 2) * 100}%`, top: `${(b[1] - b[3] / 2) * 100}%`, width: `${b[2] * 100}%`, height: `${b[3] * 100}%` }); }; let drawing = null;
   /** Sozlama qiymatlari har kadrda yangilanadi, panel qayta chizilmaydi. */
   function values() {
-    if (!cam.on || !C.firstChild) return; if (cam.making) { const d = `${Math.round(cam.done * 100)}%`, el = C.querySelector('[data-done]'); if (el && el.textContent !== d) { el.textContent = d; C.querySelector('.make i').style.width = d; } return; }
+    if (!cam.on || !C.firstChild) return;
     const clock = C.querySelector('[data-time]'); if (clock) { const t = `${Math.floor(cam.seconds / 60)}:${String(Math.floor(cam.seconds % 60)).padStart(2, '0')}`; if (clock.textContent !== t) clock.textContent = t; }
     const u = C.querySelector('.view u'); u.classList.toggle('draw', !!drawing); place(u, drawing ?? (cam.target ? cam.box : null));
     const key = [cam.mm.toFixed(1), cam.f, cam.focus.toFixed(2), cam.ev.toFixed(1), ...Object.values(cam.auto)].join(); if (key === seenCam) return; seenCam = key;
@@ -165,7 +163,7 @@ export function mountUI(app) {
   const frame = (f) => { const v = C.querySelector('.view'); if (v) Object.assign(v.style, { left: `${f.x}px`, top: `${f.y}px`, width: `${f.w}px`, height: `${f.h}px` }); };
   const focus = (x, y) => { const m = C.querySelector('.view em'); if (!m) return; m.hidden = false; m.style.left = `${x * 100}%`; m.style.top = `${y * 100}%`; m.getAnimations().forEach((a) => a.cancel()); m.animate([{ opacity: 1, scale: 1.35 }, { opacity: 1, scale: 1, offset: 0.2 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 1500, fill: 'forwards' }); };
   const flash = () => C.querySelector('.view b')?.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
-  const camAct = { tall: () => { if (cam.recording) return; cam.tall = !cam.tall; camera(); }, grid: () => { cam.grid = !cam.grid; camera(); }, track: () => { cam.error = ''; if (cam.target) cam.untrack(); else cam.arm = !cam.arm; camera(); }, big: () => { if (cam.recording) return; cam.big = !cam.big; camera(); }, stopfilm: () => { cam.cancel = true; } };
+  const camAct = { tall: () => { if (cam.recording) return; cam.tall = !cam.tall; camera(); }, grid: () => { cam.grid = !cam.grid; camera(); }, track: () => { cam.error = ''; if (cam.target) cam.untrack(); else cam.arm = !cam.arm; camera(); }, big: () => { if (cam.recording) return; cam.big = !cam.big; camera(); } };
 
   const dlg = $('drawing');
   function showDrawing() {

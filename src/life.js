@@ -59,12 +59,6 @@ export async function buildLife(scene, site) {
       for (const c of moving) { c.x += c.dir * c.v * dt; if (Math.abs(c.x) > EDGE) c.x = -c.dir * EDGE; }
       this.draw();
     },
-    /** Hamma odam va mashinaning joyi: video kadrlari keyin aynan shu holatda chiziladi. */
-    snapshot() { const a = new Float32Array(people.length * 7 + moving.length); people.forEach((p, i) => a.set([p.x ?? 0, p.y ?? 0, p.z ?? 0, p.a ?? 0, p.phase, p.clip === 'walk' ? 1 : 0, p.on === false ? 0 : 1], i * 7)); moving.forEach((c, i) => { a[people.length * 7 + i] = c.x; }); return a; },
-    pose(a, b, k) {
-      people.forEach((p, i) => { const o = i * 7, m = (j) => a[o + j] + (b[o + j] - a[o + j]) * k, jump = Math.hypot(a[o] - b[o], a[o + 2] - b[o + 2]) > 3, d = Math.atan2(Math.sin(b[o + 3] - a[o + 3]), Math.cos(b[o + 3] - a[o + 3])); [p.x, p.y, p.z] = jump ? [a[o], a[o + 1], a[o + 2]] : [m(0), m(1), m(2)]; p.a = a[o + 3] + d * k; p.clip = a[o + 5] ? 'walk' : 'idle'; p.phase = a[o + 5] === b[o + 5] && Math.abs(a[o + 4] - b[o + 4]) < 0.5 ? m(4) : a[o + 4]; p.on = a[o + 6] > 0; });
-      moving.forEach((c, i) => { const o = people.length * 7 + i; c.x = Math.abs(a[o] - b[o]) > 20 ? a[o] : a[o] + (b[o] - a[o]) * k; }); this.draw();
-    },
     /** Nuqta yaqinidagi harakatlanuvchi narsa (kuzatuv uchun): { x, y, z } jonli obyekt va balandligi. */
     near(p) { let best = null, top = 1e9; for (const [list, r, h] of [[moving, 2.9, 0.8], [people, 1, 1]]) for (const o of list) { if (o.on === false) continue; const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < r && Math.abs(o.y + h - p.y) < 2 && d / r < top) { top = d / r; best = { o, h }; } } return best; },
     draw() {

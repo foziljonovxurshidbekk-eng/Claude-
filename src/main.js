@@ -18,7 +18,7 @@ import { dispose, setRoomLamps } from './kit.js';
 import { mountUI, uz } from './ui.js';
 import { buildStick } from './stick.js';
 import { buildCamera, frameIn } from './camera.js';
-import { openFilm, codecFor, poseAt, shutters, breath, FPS, LIMIT } from './film.js';
+import { openFilm, codecFor, LIMIT } from './film.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); setupPictures(renderer);
@@ -69,7 +69,7 @@ const shift = () => !cam.on && camera.setViewOffset(innerWidth, innerHeight, doc
 let res = 2, roomRes = 1.75, roomEco = false, viewW = innerWidth; // ma'lumot ustuni ostidagi joy chizilmaydi
 /** Nuqtalar zichligi. Xonada tashqari deyarli chizilmaydi: bo'shagan kuch aniqlikka ketadi (har nuqtaga bittadan ko'p hisob, 6 mln nuqtagacha). */
 const density = (w, h) => { const d = Math.min(devicePixelRatio, res); return walk.kind === 'room' && !cam.recording ? Math.max(d, Math.min(roomRes, Math.sqrt(6e6 / (w * h)))) : d; };
-function frame() { const f = frameIn(innerWidth, innerHeight, cam.aspect); if (cam.making) return; const roll = cam.rolling, w = roll ? (cam.tall ? 1080 : 1920) : f.w, h = roll ? (cam.tall ? 1920 : 1080) : f.h; viewW = f.w; renderer.setPixelRatio(roll ? 1 : density(w, h)); renderer.setSize(w, h, false); Object.assign(canvas.style, { left: `${f.x}px`, top: `${f.y}px`, width: `${f.w}px`, height: `${f.h}px` }); post.resize(w, h); camera.clearViewOffset(); cam.optics(); ui.frame(f); }
+function frame() { const f = frameIn(innerWidth, innerHeight, cam.aspect); const roll = cam.rolling, [w, h] = roll ? cam.size : [f.w, f.h]; viewW = f.w; renderer.setPixelRatio(roll ? 1 : density(w, h)); renderer.setSize(w, h, false); Object.assign(canvas.style, { left: `${f.x}px`, top: `${f.y}px`, width: `${f.w}px`, height: `${f.h}px` }); post.resize(w, h); camera.clearViewOffset(); cam.optics(); ui.frame(f); }
 function resize() { if (cam.on) return frame(); canvas.style.left = canvas.style.top = canvas.style.height = ''; viewW = Math.round(innerWidth - (dockNow === dockW() ? dockNow : 0)); renderer.setPixelRatio(density(viewW, innerHeight)); renderer.setSize(viewW, innerHeight, false); canvas.style.width = `${viewW}px`; post.resize(viewW, innerHeight); camera.aspect = innerWidth / innerHeight; shift(); }
 // Xonadon atrofida yozuvlar uchun, pastda esa qator uchun joy qoldiriladi
 const STRIP = 56; // sahna shu balandlikning yarmicha tepaga suriladi
@@ -197,23 +197,6 @@ function leaveWalk() { leaveCam(); blink++; canvas.classList.remove('blink'); if
 function begin() { if (!walk.on) before = { p: camera.position.clone(), t: controls.target.clone() }; fly = null; controls.enabled = controls.autoRotate = false; hover.visible = false; document.body.classList.add('walk'); idle = 0; }
 const near = new T.Vector3(1e9, 0, 0);
 const camShadow = () => { const p = camera.position, r = p.y < 30 ? 70 : 205; if (Math.hypot(near.x - p.x, near.z - p.z) > r / 5 || near.y !== r) { near.set(p.x, r, p.z); env.focus(m3.set(r > 100 ? 21 : p.x, 0, r > 100 ? 10 : p.z), r); } };
-/** Videoni kadrma-kadr chizadi: har kadr to'liq sifatda, kutib turiladi, shuning uchun sekin kompyuterda ham video silliq chiqadi. */
-let film = null;
-async function makeFilm(take) {
-  const [w, h] = cam.size, n = Math.max(1, Math.floor(take.at(-1).t * FPS)), cv = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = cv.getContext('2d', { alpha: false }), out = openFilm(film), A = poseAt(take, 0), B = poseAt(take, 0), P = poseAt(take, 0), plan = state.view === 'unit' || state.view === 'floor', room = walk.kind === 'room', d = site.detail;
-  const was = { mm: cam.mm, f: cam.f, focus: cam.focus, ev: cam.ev }, pos = camera.position.clone(), rot = camera.quaternion.clone(), crowd = life.snapshot();
-  const draw = (q, dt) => { Object.assign(cam, { mm: q.mm, f: q.f, focus: q.focus, ev: q.ev }); camera.position.copy(q.p); camera.quaternion.copy(q.q); cam.optics(); if (cam.fly) camShadow(); vision.update(camera); env.seen = vision.outside; life.pose(q.a, q.b, q.k); site.update(dt, camera, env.night, env.horizon); env.update(dt, camera, cam.fly); renderer.toneMappingExposure = env.exposure * 2 ** q.ev; camera.updateMatrixWorld(); post.render(plan, room); };
-  Object.assign(cam, { making: true, done: 0, cancel: false }); renderer.setPixelRatio(1); renderer.setSize(w, h, false); post.resize(w, h); post.fine(true); post.lens.fine = env.every = true; site.detail = Math.max(1.3, d); ui.cam();
-  try {
-    for (let i = 0; i < n && !cam.cancel; i++) {
-      poseAt(take, i / FPS, A); poseAt(take, (i + 0.5) / FPS, B); cam.mm = A.mm; cam.optics(); const N = shutters(A, B, camera.fov, h);
-      for (let j = 0; j < N; j++) { draw(poseAt(take, (i + (0.5 * j) / N) / FPS, P), j ? 0 : 1 / FPS); g.globalAlpha = 1 / (j + 1); g.drawImage(renderer.domElement, 0, 0, w, h); }
-      await out.add(cv, i); cam.done = (i + 1) / n; ui.values(); await breath();
-    }
-    if (cam.cancel) out.drop(); else cam.keep(await out.end(), 'mp4');
-  } catch (e) { console.warn('video', e); out.drop(); cam.error = "Video tayyorlanmadi, qayta urinib ko'ring."; }
-  Object.assign(cam, was, { making: false }); camera.position.copy(pos); camera.quaternion.copy(rot); life.pose(crowd, crowd, 0); site.detail = d; post.lens.fine = env.every = false; idle = 0; resize();
-}
 /** Ko'cha joylari: asosiy yo'l, hovli, kanal bo'yi. Uy tanlangan bo'lsa shu uy oldida. */
 const PLACES = { road: [-20, -44.4, -0.28, 0.13], yard: [-25, 21, 0.75, 0.2], canal: [-22, 49.6, 0.42, 0.1] };
 function enterStreet(place = 'road') { begin(); const b = blocks.get(state.block ?? 3), [x, z, turn, up] = PLACES[place]; walk.street(b.x + x, z, z < 0 ? Math.PI + -turn : -turn, up); walk.place = place; near.set(1e9, 0, 0); lens('street'); grab(); ui.render(); }
@@ -231,8 +214,8 @@ const app = {
   async shoot() {
     if (!cam.on || app.busy) return; cam.error = '';
     if (cam.video) {
-      if (cam.take) { const take = cam.cut(); if (take.length > 3) await makeFilm(take); else cam.error = 'Video juda qisqa: yana bosib, biroz uching.'; return ui.cam(); }
-      if (!cam.recording && (film = await codecFor(...cam.size))) { cam.roll(); return ui.cam(); }
+      if (cam.film) { try { await cam.cut(); } catch (e) { console.warn('video', e); cam.error = "Video saqlanmadi, qayta urinib ko'ring."; } cam.rolling = false; resize(); return ui.cam(); }
+      if (!cam.recording) { app.busy = true; const how = await codecFor(...cam.size); app.busy = false; if (!cam.on) return; if (how) { cam.rolling = true; resize(); cam.film = openFilm(how); return ui.cam(); } }
       cam.onstop = () => { cam.rolling = false; resize(); ui.cam(); }; // zaxira yo'l
       try { if (!cam.recording) { cam.rolling = true; resize(); } cam.record(); } catch { cam.rolling = false; resize(); cam.error = "Bu brauzer video yoza olmaydi. Chrome yoki Safari'ning yangi versiyasida oching."; } return ui.cam();
     }
@@ -263,7 +246,7 @@ canvas.addEventListener('pointermove', (e) => { if (!cam.on) return; e.stopImmed
 canvas.addEventListener('pointerup', (e) => { if (!cam.on) return; e.stopImmediatePropagation(); if (drag?.id !== e.pointerId) return; const d = drag; drag = null; ui.box(null); if (d.far < 9) { if (e.button === 2) return; const [x, y] = spot(d.x, d.y); cam.focusAt(x, 1 - y).then(() => ui.focus(x, y)); return; } if (d.mode !== 'box') return; const [x, y, w, h] = boxOf(d); cam.arm = false; cam.track(x, 1 - y, w, h).then((ok) => { cam.error = ok ? '' : "Osmonni kuzatib bo'lmaydi: bino, mashina yoki odamni belgilang."; ui.cam(); }); });
 canvas.addEventListener('pointercancel', () => { drag = null; if (cam.on) ui.box(null); });
 canvas.addEventListener('wheel', (e) => { if (!cam.on || !(cam.fly || walk.on)) return; e.stopImmediatePropagation(); e.preventDefault(); cam.setMM(cam.mm * Math.exp(-Math.max(-80, Math.min(80, e.deltaY)) / 700)); ui.values(); }, { passive: false });
-addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !cam.on && !e.repeat && !e.ctrlKey && !e.metaKey && !document.getElementById('drawing').open) app.camera(true); if (!cam.on || cam.making || e.ctrlKey || e.metaKey) return; if (cam.key(e.code, true)) { idle = 0; e.preventDefault(); if (e.code.startsWith('Arrow')) e.stopImmediatePropagation(); } if (e.repeat) return; if (e.code === 'Enter' && !e.target.closest?.('button')) app.shoot(); else if (e.code === 'KeyV') ui.act('tall'); else if (e.code === 'KeyG') ui.act('grid'); else if (e.code === 'KeyT') ui.act('track'); });
+addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !cam.on && !e.repeat && !e.ctrlKey && !e.metaKey && !document.getElementById('drawing').open) app.camera(true); if (!cam.on || e.ctrlKey || e.metaKey) return; if (cam.key(e.code, true)) { idle = 0; e.preventDefault(); if (e.code.startsWith('Arrow')) e.stopImmediatePropagation(); } if (e.repeat) return e.code === 'Space' && e.preventDefault(); if (e.code === 'Space') { e.preventDefault(); document.activeElement?.blur(); app.shoot(); } else if (e.code === 'KeyV') ui.act('tall'); else if (e.code === 'KeyG') ui.act('grid'); else if (e.code === 'KeyT') ui.act('track'); });
 addEventListener('keyup', (e) => cam.key(e.code, false) && cam.on); addEventListener('blur', () => cam.release());
 canvas.addEventListener('pointerdown', (e) => { if (walk.on && e.pointerType === 'mouse' && !locked()) grab(); if (walk.on && locked()) { if (e.button) return; down = { t: performance.now() }; hold = setTimeout(() => walk.push(1, 0), 220); return; } if (down && walk.on) return; if (walk.on) try { canvas.setPointerCapture(e.pointerId); } catch { /* ko'rsatkich endigina qulflandi */ } down = { id: e.pointerId, px: e.clientX, py: e.clientY, far: 0, x: e.clientX, y: e.clientY, woke: ui.wasQuiet() && e.pointerType !== 'mouse' }; ui.closeSky(); });
 canvas.addEventListener('pointermove', (e) => {
@@ -315,8 +298,8 @@ const timer = new T.Timer(); timer.connect(document);
 let age = 0, slow = 0; // sekin qurilmada tashqi va ichki ko'rinish sifati alohida pasayadi: ko'chadagi og'irlik xonadagi sifatga ta'sir qilmaydi
 function step(dt) {
   idle += dt;
-  if (cam.recording) idle = 0;
-  if (cam.fly) { if (cam.moving) idle = 0; if (idle > IDLE * 2) app.home(); else camShadow(); if (cam.take && cam.time > LIMIT) app.shoot(); }
+  if (cam.recording) { idle = 0; if (cam.seconds > LIMIT || cam.film?.bad) app.shoot(); }
+  if (cam.fly) { if (cam.moving) idle = 0; if (idle > IDLE * 2) app.home(); else camShadow(); }
   else if (walk.on) {
     walk.update(dt); if (walk.moving) idle = 0; if (idle > IDLE * 2) { document.getElementById('drawing').close(); app.home(); }
     else if (walk.kind === 'street' && Math.hypot(near.x - walk.x, near.z - walk.z) > 14) { near.set(walk.x, 0, walk.z); env.focus(near, 70); }
@@ -335,11 +318,11 @@ function step(dt) {
   life.update(dt); env.update(dt, camera, walk.kind === 'street' || cam.fly || (!walk.on && (state.view === 'site' || state.view === 'block')));
   if (walk.kind === 'room' && (age += dt) > 5) { age = 0; release(scene, performance.now() / 1000); }
   camera.updateMatrixWorld(); if (!walk.on && !cam.on) drawLabels(dt); post.fine(walk.kind === 'room' && !roomEco);
-  post.render(state.view === 'unit' || state.view === 'floor', walk.kind === 'room'); if (cam.on) cam.meter(env.night);
+  post.render(state.view === 'unit' || state.view === 'floor', walk.kind === 'room'); if (cam.on) { cam.film?.grab(canvas); cam.meter(env.night); }
 }
 resize(); camera.position.set(330, 150, 260); controls.target.set(70, 0, 12); go('site');
 let manual = false;
 let drawn = 0; // 120 Hz ekranda ham 60 kadr: tasvirga ta'sir qilmaydi, ish ikki baravar kam
-renderer.setAnimationLoop((t) => { if (t - drawn < 10.5) return; drawn = t; timer.update(t); if (manual || cam.making) return; const dt = timer.getDelta(); step(Math.min(0.05, dt));
+renderer.setAnimationLoop((t) => { if (t - drawn < 10.5) return; drawn = t; timer.update(t); if (manual) return; const dt = timer.getDelta(); step(Math.min(0.05, dt));
   slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 1); if (cam.recording || app.busy) slow = 0; else if (walk.kind === 'room') { if (slow > 60) { slow = 0; if (!roomEco) roomEco = true; else if (roomRes > 1) { roomRes = roomRes > 1.4 ? 1.35 : 1; resize(); } else if (res > 1 && devicePixelRatio > 1) { res = res > 1.5 ? 1.5 : 1; resize(); } } } else if (slow > 90 && res > 1 && devicePixelRatio > 1) { res = res > 1.5 ? 1.5 : 1; slow = 0; resize(); } else if (slow > 150 && !post.noRays) { post.noRays = true; slow = 0; } else if (slow > 150 && post.on) { post.on = false; slow = 0; } else if (slow > 150 && site.detail > 0.4) { site.detail *= 0.7; slow = 0; } }); // sekin videokartada aniqlik o'zi pasayadi
 if (import.meta.env.DEV) window.__app = { vision, release, get life() { return life; }, site, scene, post, env, app, renderer, camera, step(sec) { manual = true; const n = Math.ceil(sec / 0.05), r = renderer.render; renderer.render = (q, c) => { if (q !== scene) r.call(renderer, q, c); }; /* osmon yorug'ligi baribir hisoblanadi */ for (let i = 0; i < n - 1; i++) step(0.05); renderer.render = r; step(0.05); idle = 0; } };

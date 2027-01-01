@@ -27,3 +27,6 @@ export async function loadUnits() {
   }));
   return units;
 }
+/** Atrof tuman ichida yo'qoladigan chegara: uylar qatoridan masofa, metr. */
+export const HAZE = { x: [-160, 200], from: 165, to: 400 };
+export const hazeDist = (x, z) => Math.hypot(Math.max(HAZE.x[0] - x, 0, x - HAZE.x[1]), z);

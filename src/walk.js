@@ -67,7 +67,7 @@ export function buildWalk(camera, houses) {
       if (Math.hypot(vf, vr) > 0.03 && !w.path.length) { const d = Math.ceil(Math.hypot(vf, vr) * sp / 0.05); for (let i = 0; i < d; i++) move((vf * sp) / d, (vr * sp) / d); }
       else { let left = sp * (w.path.length && w.kind === 'street' ? 1.5 : 1); while (left > 0 && w.path.length) { const [a, b] = w.path[0], d = Math.hypot(a - w.x, b - w.z); if (d <= left) { w.x = a; w.z = b; left -= d; w.path.shift(); } else { w.x += ((a - w.x) / d) * left; w.z += ((b - w.z) / d) * left; left = 0; } } }
       const went = Math.hypot(w.x - x, w.z - z); w.moving = went > 1e-4; sway += went;
-      camera.position.set(w.x, w.y + Math.sin(sway * 4.2) * (w.kind === 'street' ? 0.018 : 0.01), w.z); camera.quaternion.setFromEuler(eu.set(w.pitch, w.yaw, 0));
+      camera.position.set(w.x, w.y + (w.steady ? 0 : 1) * Math.sin(sway * 4.2) * (w.kind === 'street' ? 0.018 : 0.01), w.z); camera.quaternion.setFromEuler(eu.set(w.pitch, w.yaw, 0));
     },
   };
   const move = (f, r) => { dir.set(-Math.sin(w.yaw) * f + Math.cos(w.yaw) * r, 0, -Math.cos(w.yaw) * f - Math.sin(w.yaw) * r); if (free(w.x + dir.x, w.z + dir.z)) { w.x += dir.x; w.z += dir.z; } else if (free(w.x + dir.x, w.z)) w.x += dir.x; else if (free(w.x, w.z + dir.z)) w.z += dir.z; };

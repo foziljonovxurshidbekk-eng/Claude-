@@ -100,7 +100,7 @@ export function buildEnv(scene, renderer) {
   apply(); bake();
 
   return {
-    wide, sun, every: false, seen: true, /* xonadan tashqari ko'rinadimi */ get sunny() { return cur.i > 1 && cur.night < 0.9; },
+    wide, sun, seen: true, /* xonadan tashqari ko'rinadimi */ get sunny() { return cur.i > 1 && cur.night < 0.9; },
     get rays() { const on = (1 - cur.rain) * (cur.dark > 0.9 ? 0 : 1) * Math.min(1, cur.i / 2); return { k: 0.02 * on, star: 0.34 * on, c: cur.sun, d: uni.dir.value }; },
     get time() { return time; }, get weather() { return wx; }, get night() { return night; }, get horizon() { return cur.hor; }, get exposure() { return cur.exp; }, get outdoor() { return cur.rain < 0.5 && cur.dark < 0.9 ? 1 : 0; },
     set(t, w) { time = t ?? time; wx = w ?? wx; from = cur; k = 0; },
@@ -119,7 +119,7 @@ export function buildEnv(scene, renderer) {
       aim(sun, 330); aim(live, 330); wide.position.copy(uni.dir.value).multiplyScalar(750).add(wide.target.position); if (clock < 0.5) wide.shadow.needsUpdate = true;
       const move = k < 1 || clock < busy; n++; if (move) stale = true;
       if (stale && (!move || n % 3 === 0)) { sun.shadow.needsUpdate = true; stale = move; }
-      if (this.seen && (n % 2 === 0 || stale || this.every)) live.shadow.needsUpdate = true;
+      if (this.seen && (n % 2 === 0 || stale)) live.shadow.needsUpdate = true;
       for (const [m, v] of [[rain, cur.rain], [snow, cur.snow]]) { const u = m.material.uniforms, q = precip ? v : 0; u.op.value += (q - u.op.value) * Math.min(1, dt * 3); u.t.value = clock; u.c.value.copy(cam.position); m.visible = u.op.value > 0.02; }
     },
   };
