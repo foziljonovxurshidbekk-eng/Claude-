@@ -79,7 +79,8 @@ function addLabel(l, parent) {
 
 // --- qirqim: bino joyida turadi, kesuvchi tekislik tepadan tanlangan qavatgacha silliq tushadi
 renderer.localClippingEnabled = true;
-const FULL = 22.2, TOP = 21.6, CUT_TIME = 1.7;
+// Plita tomdan yuqoriga chiqmaydi: asosiy qismi tom ostida (ATTIC), erkerlar usti 5-qavat shiftida (CEIL) to'xtaydi, ustidan tomning o'zi quriladi
+const FULL = 22.2, TOP = 21.6, CEIL = HOUSE.h1 + 4 * HOUSE.h - 0.02, ATTIC = 19.33, CUT_TIME = 1.7;
 for (const b of blocks.values()) {
   b.cut = { y: FULL, from: FULL, to: FULL, t: 1, plane: new T.Plane(new T.Vector3(0, -1, 0), FULL), mats: new Map(), on: false };
   b.body.traverse((m) => { if (m.isMesh) m.userData.mat = m.material; });
@@ -104,7 +105,7 @@ function updateCut(dt) {
     if (c.t < 1) { env.touch(); c.t = Math.min(1, c.t + dt / CUT_TIME); const e = c.t * c.t * (3 - 2 * c.t); c.y = c.from + (Math.min(c.to, TOP) - c.from) * e; if (c.t === 1) c.y = c.to; }
     c.plane.constant = c.y; clipOn(b, c.y < FULL);
     if (c.on) for (const [src, k] of c.mats) { k.color.copy(src.color); if (k.emissive) k.emissiveIntensity = src.emissiveIntensity; }
-    b.cap.visible = c.on; b.cap.position.y = c.y;
+    b.cap.visible = c.on; b.cap.children.forEach((m, i) => { m.position.y = Math.min(c.y, i ? CEIL : ATTIC) - 0.09; });
   }
   // ichki ko'rinish tekislik shu qavatga yetganda ochiladi (yuqoridan ham, pastdan ham)
   if (holder) { const y = blocks.get(state.block).cut.y - holder.position.y; holder.visible = y < 2.75 && y > -0.03; }
