@@ -9,6 +9,7 @@ const LOOK = {
   far: { roughness: 0.4, metalness: 0.15 }, glass: { roughness: 0.03, transparent: true, opacity: 0.55, envMapIntensity: 1.8, depthWrite: false }, lens: { roughness: 0.04, transparent: true, opacity: 0.22, envMapIntensity: 1.6, depthWrite: false },
 };
 const LODS = ['near', 'mid', 'far'], LIMIT = [26, 80], SPLIT = [0, 1, 2, 1, 4]; // 3-model 1-ning kumushrang nusxasi
+const SIZE = { 0: [2.345, -2.344, 0.007, 1.091], 1: [2.434, -2.435, 0.001, 1.073], 2: [2.108, -2.125, 0, 0.976], 4: [2.24, -2.24, 0, 1.002] }; // aniq modelning chegaralari, metrda
 const uN = { value: 0 };
 
 function geometry(q, tint) {
@@ -32,10 +33,10 @@ function lights(mat, cls, z) {
 
 export async function buildCars(scene, list) {
   const IDS = [0, 1, 2, 4], D = Object.fromEntries(IDS.map((i) => [i, {}])), get = (set) => Promise.all(IDS.map(async (i) => { D[i][set] = await files[`./avto/avto${i}-${set}.json`](); }));
-  await Promise.all([get('mid'), get('far')]);
+  await get('far');
   const loader = new T.TextureLoader(), tex = {}, mats = {}, o = new T.Object3D();
   const map = (id, k, srgb, two) => (tex[id + k + srgb] ??= (() => { const t = loader.load(urls[`./avto/avto${id}-${k}.webp`]); t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; if (srgb) t.colorSpace = T.SRGBColorSpace; if (two) t.format = T.RGFormat; t.anisotropy = 8; return t; })());
-  const size = (id) => { const q = Object.values(D[id].mid), lo = (k) => Math.min(...q.map((x) => x.lo[k])), hi = (k) => Math.max(...q.map((x) => x.lo[k] + x.s[k])); return { front: hi(0), back: lo(0), low: lo(1), w: (hi(2) - lo(2)) / 2 }; };
+  const size = (id) => { const [front, back, low, w] = SIZE[id]; return { front, back, low, w }; };
   const models = SPLIT.map((id, m) => ({ id, m, n: list.filter((c) => c.m === m).length, tint: m === 3 ? [118, 121, 126] : null, size: size(id), lod: {} }));
   const part = (M, set) => {
     M.lod[set] = Object.entries(D[M.id][set]).map(([key, q]) => {
@@ -45,12 +46,12 @@ export async function buildCars(scene, list) {
       x.castShadow = false; x.receiveShadow = true; x.frustumCulled = false; x.count = 0; if (mat.transparent) x.renderOrder = k === 'lens' ? 4 : 3; scene.add(x); return x;
     });
   };
-  for (const M of models) { part(M, 'mid'); part(M, 'far'); }
+  for (const M of models) part(M, 'far');
   // soyani doim yengil shakl beradi
   const shade = models.map((M) => M.lod.far.map((f) => { const s = new T.InstancedMesh(f.geometry, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), Math.max(1, M.n)); s.castShadow = s.userData.mover = true; s.frustumCulled = false; s.onBeforeShadow = () => { s.count = s.userData.all ?? 0; }; s.onBeforeRender = () => { s.count = 0; }; // faqat soyada chiziladi
     scene.add(s); return s; }));
-  // to'liq shakllar sahna ochilgach yuklanadi, kutib turish shart emas
-  const full = get('near').then(() => { for (const M of models) part(M, 'near'); });
+  // aniqroq shakllar sahna ochilgach orqa fonda yuklanadi, ungacha soddasi ko'rinadi
+  const more = async (set) => { await get(set); for (const M of models) part(M, set); };
 
   // Fara yorug'ligi yo'lda va atrofida yumshoq nur
   const beamT = canvasTex(256, (g, s) => { g.fillStyle = '#000'; g.fillRect(0, 0, s, s); g.globalCompositeOperation = 'lighter'; for (const c of [0.38, 0.62]) for (let i = 0; i < 46; i++) { const u = i / 46, x = s * (0.03 + u * 0.9), r = s * (0.05 + u * 0.2), a = 0.1 * (1 - u) ** 1.7 * Math.min(1, u * 9), q = g.createRadialGradient(x, s * c, 0, x, s * c, r); q.addColorStop(0, `rgba(255,255,255,${a})`); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, s, s); } }, 1);
@@ -61,12 +62,12 @@ export async function buildCars(scene, list) {
   const beams = mk(new T.PlaneGeometry(13, 7).rotateX(-Math.PI / 2).translate(6.5, 0, 0), beamM, run.length), halos = mk(new T.PlaneGeometry(1, 1), whiteM, run.length * 2), reds = mk(new T.PlaneGeometry(1, 1), redM, run.length * 2);
   const dir = new T.Vector3();
   return {
-    full, setNight(k) { uN.value = k; beamM.opacity = 0.75 * k; whiteM.opacity = 0.8 * k; redM.opacity = 0.45 * k; beams.visible = halos.visible = reds.visible = k > 0.05; },
+    more, setNight(k) { uN.value = k; beamM.opacity = 0.75 * k; whiteM.opacity = 0.8 * k; redM.opacity = 0.45 * k; beams.visible = halos.visible = reds.visible = k > 0.05; },
     update(cam) {
       const cnt = models.map(() => ({ near: 0, mid: 0, far: 0, all: 0 }));
       for (const c of list) {
         const M = models[c.m], k = cnt[c.m]; o.position.set(c.x, c.y - M.size.low, c.z); o.rotation.set(0, c.a, 0); o.scale.setScalar(1); o.updateMatrix(); const d = cam ? cam.position.distanceTo(o.position) : 1e3;
-        let set = d < LIMIT[0] ? 'near' : d < LIMIT[1] ? 'mid' : 'far'; if (!M.lod[set]) set = 'mid';
+        let set = d < LIMIT[0] ? 'near' : d < LIMIT[1] ? 'mid' : 'far'; if (!M.lod[set]) set = M.lod.mid ? 'mid' : 'far';
         const s = k.all++; for (const x of shade[c.m]) x.setMatrixAt(s, o.matrix);
         if (cam && !sees(o.position.x, o.position.y + 0.8, o.position.z, 2.9)) continue; // kamera ortidagi mashina chizilmaydi, soyasi qoladi
         const i = k[set]++; for (const x of M.lod[set]) { x.setMatrixAt(i, o.matrix); x.geometry.attributes.on.array[i] = c.dir ? 1 : 0; }

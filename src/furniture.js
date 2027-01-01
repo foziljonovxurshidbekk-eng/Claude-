@@ -3,8 +3,14 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roomLit, canvasTex, box } from './kit.js';
 import { bytes } from './tex.js';
-const file = import.meta.glob('./mebel/mebel.json', { import: 'default' }), urls = import.meta.glob('./mebel/*.webp', { eager: true, query: '?url', import: 'default' }), loader = new T.TextureLoader();
-let DATA = null; export const loadFurniture = async () => { DATA = await file['./mebel/mebel.json'](); };
+const files = import.meta.glob('./mebel/model/*.json', { import: 'default' }), urls = import.meta.glob('./mebel/*.webp', { eager: true, query: '?url', import: 'default' }), loader = new T.TextureLoader();
+const DATA = {}; let job = null, ready = false;
+/** Mebel sahna ochilgach orqa fonda, birma-bir yuklanadi: ochilish uni kutmaydi, kamera harakati ham uzilmaydi. */
+export const loadFurniture = () => (job ??= (async () => {
+  const todo = Object.entries(files), one = async () => { for (let q; (q = todo.shift());) { DATA[q[0].slice(14, -5)] = await q[1](); await new Promise((r) => setTimeout(r)); } };
+  await Promise.all([one(), one(), one(), one()]); ready = true;
+})().catch((e) => { job = null; throw e; }));
+export const furnitureReady = () => ready;
 
 // --- materiallar: mato to'qimasi, yog'och, metall, chinni har biri o'zicha yaltiraydi
 const weave = canvasTex(256, (g, s) => { g.fillStyle = '#808080'; g.fillRect(0, 0, s, s); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const u = (x + y) % 2; g.fillStyle = u ? `rgba(255,255,255,${0.25 + Math.random() * 0.2})` : `rgba(0,0,0,${0.2 + Math.random() * 0.2})`; g.fillRect(x * 8 + 1, y * 8 + 1, u ? 7 : 6, u ? 6 : 7); } }, 0.16);
@@ -131,6 +137,7 @@ export function joinFurniture(items) {
 export function furnish(plan, light = false) {
   const g = new T.Group(), boxes = (g.userData.boxes = []), b3 = new T.Box3(), by = new Map(), o = new T.Object3D(), c = new T.Object3D(); o.add(c);
   const one = (t, x, z, a, l, n, y0 = 0.015) => {
+    if (!ready) return; // hali yuklanmoqda: kelishi bilan main.js xonadonni qayta yig'adi
     const area = new T.Box3(), put = (mat, geo) => { const k = (light ? lite(geo) : geo).clone(); k.applyMatrix4(c.matrixWorld); if (!k.index) k.setIndex([...Array(k.attributes.position.count).keys()]); k.computeBoundingBox(); area.union(b3.copy(k.boundingBox)); if (!by.has(mat)) by.set(mat, []); by.get(mat).push(k); };
     const at = (px, py, pz, ry, s) => { o.position.set(x, y0, z); o.rotation.y = T.MathUtils.degToRad(a); c.position.set(px, py, pz); c.rotation.set(0, T.MathUtils.degToRad(ry), 0); Array.isArray(s) ? c.scale.set(...s) : c.scale.setScalar(s); o.updateMatrixWorld(true); };
     const m = (id, px, py, pz, ry = 0, s = 1) => { at(px, py, pz, ry, s); for (const [mat, geo] of model(id)) put(mat, geo); };

@@ -31,8 +31,18 @@ T.ShaderChunk.lights_fragment_maps += `
 
 // QUYOSH SOYASI ikki xaritada: yaqini aniq, qolgan butun hudud ikkinchisida. Soya hisoblanmagan joy qolmaydi.
 { const c = T.ShaderChunk.lights_fragment_begin, call = c.match(/\t\tdirectionalLightShadow = directionalLightShadows\[ i \];\n.*?;\n/)[0];
-  const sh = (n) => `getShadow( directionalShadowMap[ ${n} ], directionalLightShadows[ ${n} ].shadowMapSize, 1., directionalLightShadows[ ${n} ].shadowBias, directionalLightShadows[ ${n} ].shadowRadius, vDirectionalShadowCoord[ ${n} ] )`;
+  // Soya xaritasi tayyor turadi; ekrandagi bir nuqtaga xaritaning bir katagidan ko'pi to'g'ri kelsa (uzoqdan), yumshatish ko'rinmaydi: 5 o'qish o'rniga 1 ta
+  T.ShaderChunk.shadowmap_pars_fragment += `
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1 && defined( SHADOWMAP_TYPE_PCF )
+float sunShade( sampler2DShadow m, vec2 size, float k, float bias, float radius, vec4 c, vec2 fw ) { if (max(fw.x, fw.y) * size.x < 1.) return getShadow(m, size, k, bias, radius, c); vec3 p = c.xyz / c.w; if (p.x < 0. || p.x > 1. || p.y < 0. || p.y > 1. || p.z + bias > 1.) return 1.; return texture(m, vec3(p.xy, p.z + bias)); }
+#endif
+`;
+  const sh = (n) => `sunShade( directionalShadowMap[ ${n} ], directionalLightShadows[ ${n} ].shadowMapSize, 1., directionalLightShadows[ ${n} ].shadowBias, directionalLightShadows[ ${n} ].shadowRadius, vDirectionalShadowCoord[ ${n} ], fw${n} )`;
   T.ShaderChunk.lights_fragment_begin = c.replace(call, `\t\t#if UNROLLED_LOOP_INDEX == 0 && NUM_DIR_LIGHT_SHADOWS > 1
+\t\tvec2 fw0 = fwidth(vDirectionalShadowCoord[ 0 ].xy), fw1 = fwidth(vDirectionalShadowCoord[ 1 ].xy);
+\t\t#if NUM_DIR_LIGHT_SHADOWS > 2
+\t\tvec2 fw2 = fwidth(vDirectionalShadowCoord[ 2 ].xy);
+\t\t#endif
 \t\tif (receiveShadow) { vec2 sq = abs(vDirectionalShadowCoord[ 0 ].xy / vDirectionalShadowCoord[ 0 ].w - .5); directLight.color *= max(sq.x, sq.y) < .49 ? ${sh(0)} : ${sh(1)};
 \t\t#if NUM_DIR_LIGHT_SHADOWS > 2
 \t\tfloat ly = cameraPosition.y - (vec4(vViewPosition, 0.) * viewMatrix).y; if (max(sq.x, sq.y) < .49 && (ly < 3.2 || ly > roomY.x)) directLight.color *= ${sh(2)}; // mashina va odam soyasi faqat yerda va ochiq xonada
@@ -60,8 +70,20 @@ export function setHaze(dir, c) { hz.set(dir.x, dir.y, dir.z, 0); hc.set(c.r, c.
 export function setRoom(r, y = 0) { if (r) { room.set(...r); roomY.set(y - 0.3, 2); } else { room.set(1, 1, 0, 0); roomY.set(1e4, 1); } }
 export function setLamps(night) { k.x = night; }
 
+// TAYYOR NUR: hisob natijasi src/maket/nur.dat da turadi (node tools/nur.cjs). Daraxt yoki chiroq o'zgarib fayl eskirsa, kalit to'g'ri kelmaydi va nur joyida hisoblanadi.
+const ready = import.meta.glob('./maket/nur.dat', { eager: true, query: '?url', import: 'default' })['./maket/nur.dat'];
+const keyOf = (...a) => { let h = 2166136261; for (const c of JSON.stringify([LO, HI, N, a], (_, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const put = (d) => { const n = d.length / 2; sky.image.data.set(d.subarray(0, n)); lamp.image.data.set(d.subarray(n)); sky.needsUpdate = lamp.needsUpdate = true; };
+export async function lightUp(trees, lamps) {
+  const key = keyOf(trees, lamps, BLOCKS.map((b) => b.x), HOUSE);
+  try {
+    if (ready && !(import.meta.env.DEV && location.search === '?nur')) { const r = await fetch(ready), b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = N[0] * N[1] * N[2] * 8; if (b.byteLength === 4 + n * 2 && new DataView(b).getUint32(0, true) === key) { const u = new Uint8Array(b, 4), d = new Uint16Array(n); for (let i = 0; i < n; i++) d[i] = u[i] | (u[n + i] << 8); put(d); return 'tayyor'; } }
+  } catch (e) { console.warn('tayyor nur ochilmadi, joyida hisoblanadi', e); }
+  bakeLight(trees, lamps); if (import.meta.env.DEV) window.__nur = { key, data: [sky.image.data, lamp.image.data] }; return 'hisoblandi';
+}
+
 /** trees: [x, z, radius, balandlik], lamps: [x, y, z, kuch] — dunyo koordinatasida */
-export function bakeLight(trees, lamps) {
+function bakeLight(trees, lamps) {
   const [nx, ny, nz] = N, st = HI.map((h, i) => (h - LO[i]) / N[i]), H = new Float32Array(nx * nz), C = new Float32Array(nx * nz), inH = new Uint8Array(nx * nz), at = (x, z) => { const i = Math.floor((x - LO[0]) / st[0]), j = Math.floor((z - LO[2]) / st[2]); return i < 0 || j < 0 || i >= nx || j >= nz ? -1 : j * nx + i; };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = LO[0] + (i + 0.5) * st[0], z = LO[2] + (j + 0.5) * st[2], q = j * nx + i; if (BLOCKS.some((b) => Math.abs(x - b.x) < HOUSE.w / 2 && Math.abs(z) < HOUSE.d / 2)) { H[q] = 17; inH[q] = 1; } }
   for (const [x, z, r, h] of trees) for (let a = -r; a <= r; a += 1) for (let b = -r; b <= r; b += 1) if (a * a + b * b <= r * r) { const q = at(x + a, z + b); if (q >= 0) C[q] = Math.max(C[q], h); }

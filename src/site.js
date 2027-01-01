@@ -7,7 +7,7 @@ import { buildTown } from './town.js';
 import { buildForest } from './forest.js';
 import { ground } from './nature.js';
 import { buildRoad, roadTrees, roadLamps } from './road.js';
-import { bakeLight } from './light.js';
+import { lightUp } from './light.js';
 import { BLOCKS } from './data.js';
 import { SHIFT, parkedCars, extraLines } from './parking.js';
 
@@ -57,7 +57,7 @@ export async function buildSite(scene) {
     for (const c of cells.values()) for (const [g, mat] of ps) { const m = new T.InstancedMesh(g, mat, c.length); c.forEach(([x, y, z, a, k], i) => { o.position.set(x, y, z); o.rotation.set(0, a, 0); o.scale.setScalar(k); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; watch(m); root.add(m); }
   };
   const inst = D.site.inst; buildRoad(scene); for (const [x, z, n, k] of roadTrees()) inst[`Daraxt${n}`].push([x - SHIFT, 0.1, z, x * 2.1, k]); for (const [x, z, a] of roadLamps()) inst.Chiroq.push([x - SHIFT, 0.13, z, a, 1.25]);
-  bakeLight([0, 1, 2, 3].flatMap((n) => inst[`Daraxt${n}`].map(([x, , z, , k]) => [x + SHIFT, z, 2.4 * k, 6.6 * k])), [...inst.Chiroq.map(([x, , z, a]) => [x + SHIFT + Math.cos(a) * 0.9, 4.2, z - Math.sin(a) * 0.9, z < -20 ? 100 : 80]), ...BLOCKS.flatMap((b) => [-20, -12, -4, 4, 12, 20].map((x) => [b.x + x, 2.4, -8.6, 5]))]);
+  await lightUp([0, 1, 2, 3].flatMap((n) => inst[`Daraxt${n}`].map(([x, , z, , k]) => [x + SHIFT, z, 2.4 * k, 6.6 * k])), [...inst.Chiroq.map(([x, , z, a]) => [x + SHIFT + Math.cos(a) * 0.9, 4.2, z - Math.sin(a) * 0.9, z < -20 ? 100 : 80]), ...BLOCKS.flatMap((b) => [-20, -12, -4, 4, 12, 20].map((x) => [b.x + x, 2.4, -8.6, 5]))]);
   const parts = (d) => Object.entries(d).map(([k, v]) => [flatGeo(geo(v)), NAMES[k]]);
   const town = await buildTown(scene), forest = buildForest(scene, D.daraxt), here = (l) => l.map(([x, ...r]) => [x + SHIFT, ...r]);
   for (const n of [0, 1, 2, 3]) { forest.add(`Daraxt${n}`, here(inst[`Daraxt${n}`])); forest.add(`Daraxt${n}`, town.trees.filter((t) => t[0] === `Daraxt${n}`).map(([, x, z, k], i) => [x, 0, z, (i * 2.4) % 6.28, k]), true); }

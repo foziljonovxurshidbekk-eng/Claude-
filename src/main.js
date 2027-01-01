@@ -11,7 +11,7 @@ import { vision } from './vision.js';
 import { buildPost } from './post.js';
 import { buildLife } from './life.js';
 import { buildEnv } from './env.js';
-import { loadFurniture, joinFurniture } from './furniture.js';
+import { loadFurniture, furnitureReady, joinFurniture } from './furniture.js';
 import { dispose, setRoomLamps } from './kit.js';
 import { mountUI, uz } from './ui.js';
 
@@ -27,7 +27,8 @@ const scene = new T.Scene(), camera = new T.PerspectiveCamera(38, 1, 0.5, 3000);
 const controls = new OrbitControls(camera, canvas);
 Object.assign(controls, { enableDamping: true, dampingFactor: 0.06, enablePan: false, zoomSpeed: 0.8, rotateSpeed: 0.6 });
 
-const [units] = await Promise.all([loadUnits(), loadFurniture()]);
+let arrived = false; T.DefaultLoadingManager.onLoad = () => { arrived = true; }; // rasmlar sahna yig'ilguncha kelib bo'lishi ham mumkin
+const units = await loadUnits();
 const { blocks, pickers } = buildBlocks(scene, units);
 const site = await buildSite(scene), life = await buildLife(scene, site), env = buildEnv(scene, renderer), post = buildPost(renderer, scene, camera, env);
 
@@ -119,6 +120,7 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
   clearOpen(); holder = null; life.inside(null); setRoom(null); setCut(block, view === 'floor' || view === 'unit' ? floor : null);
   const b = blocks.get(block), y = floor ? floorY(floor) : 0;
   if (view === 'floor' || view === 'unit') {
+    if (!furnitureReady()) furnish().catch(() => {}); // kutmasdan bosilsa, mebel navbatsiz yuklanadi
     const show = units.filter((u) => u.block === block && u.floor === floor && (view === 'floor' || u === unit));
     holder = new T.Group(); holder.position.y = y + 0.02; b.inner.add(holder);
     for (const u of show) { const it = interior(u, view === 'floor'); holder.add(it.group); it.furniture.visible = state.furniture; it.lines.visible = false; it.unit = u; if (view === 'unit') it.labels.forEach((l) => addLabel(l, it.group)); else addLabel({ type: 'unit', text: u.kind === 'shop' ? `Do'kon ${u.no}` : `${u.no}-xonadon`, sub: `${u.rooms ? `${u.rooms} xona, ` : ''}${u.area.toFixed(1)} m²`, color: STATUS[u.status].color, pos: new T.Vector3(u.plan.pick[0] + u.plan.pick[2] / 2, 0.05, u.plan.pick[1] + u.plan.pick[3] / 2) }, it.group); open.push(it); }
@@ -140,7 +142,18 @@ function go(view, { block = null, floor = null, unit = null } = {}) {
   limits();
 }
 function limits() { const u = state.view === 'unit' || state.view === 'floor'; pending = u ? { minD: 5, maxD: 120, maxP: rad(58) } : { minD: 30, maxD: 420, maxP: rad(84) }; controls.minDistance = 1; controls.maxDistance = 900; controls.maxPolarAngle = Math.PI; }
-T.DefaultLoadingManager.onLoad = () => { site.forest.snap(renderer); env.touch(0, true); }; // kech kelgan barg yoki mebel rasmi soyada ham aks etsin
+T.DefaultLoadingManager.onLoad = () => { const had = site.forest.ready; site.forest.snap(renderer); env.touch(0, !had); rest(); }; // kech kelgan barg yoki mebel rasmi soyada ham aks etsin
+if (arrived) setTimeout(() => T.DefaultLoadingManager.onLoad());
+// YUKLASH NAVBATI: avval faqat tashqi ko'rinish; u to'liq chiqqach orqa fonda mebel, keyin mashinalarning aniq shakllari. Hammasi bir marta yuklanadi va xotirada qoladi.
+let queue = null;
+const calm = () => new Promise((r) => setTimeout(r, 400));
+function rest() { queue ??= (async () => { await calm(); await life.fleet.more('mid'); await furnish(); await calm(); await life.fleet.more('near'); })().catch((e) => { console.warn('orqa fonda yuklash', e); queue = null; setTimeout(rest, 5000); }); return queue; }
+setTimeout(() => rest(), 15000); // biror rasm kelmay qolsa ham navbat to'xtamaydi
+/** Mebel kelganda ochiq turgan xonadon yoki qavat joyida to'ldiriladi, kamera harakati buzilmaydi. */
+async function furnish() {
+  if (furnitureReady()) return; await loadFurniture(); if (state.view !== 'unit' && state.view !== 'floor') return;
+  const f = fly, t = idle; go(state.view, state); fly = f; idle = t; if (!f) { controls.enabled = true; controls.minDistance = pending.minD; controls.maxDistance = pending.maxD; controls.maxPolarAngle = pending.maxP; }
+}
 function applyToggles() {
   env.touch();
   for (const o of open) { if (o.furniture) o.furniture.visible = state.furniture; if (o.lines) o.lines.visible = state.view === 'unit' && state.dims; }

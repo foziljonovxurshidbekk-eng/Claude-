@@ -28,4 +28,4 @@ for (const [id, q] of Object.entries(P)) {
   }
   out[id] = { size: [q.w / 100, q.h / 100, q.d / 100], parts }; console.log(id, parts.map((x) => `${x.m}[${x.map ? 'MAP' : x.kd.map((c) => Math.round(c * 9)).join('')}${x.d < 1 ? ` d${x.d}` : ''}]${x.n}`).join(' '));
 }
-fs.writeFileSync(`${OUT}/mebel.json`, JSON.stringify(out)); console.log('JAMI', total, fs.statSync(`${OUT}/mebel.json`).size >> 10, 'KB');
+fs.mkdirSync(`${OUT}/model`, { recursive: true }); for (const [id, q] of Object.entries(out)) fs.writeFileSync(`${OUT}/model/${id}.json`, JSON.stringify(q)); console.log('JAMI', total);
