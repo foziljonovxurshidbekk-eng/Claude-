@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { Batch, M, addOpening, addBalcony } from './kit.js';
 import { CORE, FLOOR, SECTIONS, HOUSE, mirrorFloor, roomArea } from './plans.js';
-import { furnish } from './furniture.js';
+import { furnish, ceilLamp } from './furniture.js';
 
 export const CUT = 2.4; // devorlar shu balandlikda qirqiladi
 let H = CUT; // ko'z balandligida yurilganda devorlar shiftgacha
@@ -28,8 +28,14 @@ function finish(b, plan) {
     if (x2 - x1 > 0.02) { if (near(c + f, z)) b.box(mat, x2 - x1, h, t, (x1 + x2) / 2, h / 2, c + f + 0.002 + t / 2); if (near(c, z + d)) b.box(mat, x2 - x1, h, t, (x1 + x2) / 2, h / 2, c - 0.002 - t / 2); }
     if (z2 - z1 > 0.02) { if (near(a + e, x)) b.box(mat, t, h, z2 - z1, a + e + 0.002 + t / 2, h / 2, (z1 + z2) / 2); if (near(a, x + w)) b.box(mat, t, h, z2 - z1, a - 0.002 - t / 2, h / 2, (z1 + z2) / 2); }
   }
+  // quvur shaxtasining tuynugi hammom tomondan kafel lyuk bilan yopiladi
+  for (const q of plan.list) if (q.n === 'Hammom') for (const [x, z, w, d] of q.parts) for (const [e, s] of [[z, -1], [z + d, 1]]) {
+    const at = (u) => [...plan.walls, ...plan.cols, ...plan.opens.map((o) => o.r), ...plan.list.flatMap((c) => c.parts)].some(([a, c, W, D]) => u > a && u < a + W && e + s * 0.09 > c && e + s * 0.09 < c + D);
+    for (let u = x + 0.01, from = null; u < x + w + 0.02; u += 0.02) { const open = u < x + w && !at(u); if (open && from === null) from = u - 0.01; if (!open && from !== null) { const L = u - 0.01 - from; if (L > 0.3 && L < 0.8) b.box(M.kafel, L + 0.02, H, 0.03, from + L / 2, H / 2, e + s * 0.012); from = null; } }
+  }
 }
 
+const LAMP = new T.CylinderGeometry(0.2, 0.19, 0.06, 40), RING = new T.CylinderGeometry(0.212, 0.212, 0.024, 40);
 for (const m of [M.wall, M.ceil]) m.shadowSide = T.DoubleSide; // devor ikkala yuzi bilan soya tashlaydi: burchakdan quyosh sizib o'tmaydi
 export function interior(unit, light = false, tall = 0) {
   H = tall || CUT;
@@ -46,8 +52,11 @@ export function interior(unit, light = false, tall = 0) {
   const furniture = furnish(plan, light, tall); g.add(furniture); g.position.set(plan.x, 0, plan.z);
 
   // Har xonaga chiroq; uzun xonaga bir nechta
-  const lamps = [];
-  for (const q of plan.list) for (const [x, z, w, d] of q.parts) { if (w * d < 0.5) continue; const nx = Math.max(1, Math.round(w / 4.4)), nz = Math.max(1, Math.round(d / 4.4)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) lamps.push({ x: x + (w * (i + 0.5)) / nx, z: z + (d * (j + 0.5)) / nz, r: [x, z, x + w, z + d] }); }
+  const lamps = [], lit = []; // lit: xonaning hamma chirog'i uning hamma qismini yoritadi, chegarada qorong'i yoki yorug' chiziq qolmaydi
+  for (const q of plan.list) { const from = lamps.length; for (const [x, z, w, d] of q.parts) { if (w * d < 1.2 && q.parts.length > 1) continue; const nx = Math.max(1, Math.round(w / 4.4)), nz = Math.max(1, Math.round(d / 4.4)); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) lamps.push({ x: x + (w * (i + 0.5)) / nx, z: z + (d * (j + 0.5)) / nz }); }
+    for (const [x, z, w, d] of q.parts) for (const l of lamps.slice(from)) lit.push({ ...l, r: [x, z, x + w, z + d] }); }
+
+  if (tall) for (const q of lamps) { const s = new T.Mesh(LAMP, ceilLamp), r = new T.Mesh(RING, M.steel); s.position.set(q.x, tall - 0.04, q.z); r.position.set(q.x, tall - 0.012, q.z); g.add(s, r); } // shiftdagi yassi chiroq
 
   // O'lcham chiziqlari va yozuvlari
   const pts = [], labels = [], y = CUT + 0.1;
@@ -61,7 +70,7 @@ export function interior(unit, light = false, tall = 0) {
   const [x1, z1, x2, z2] = outerBox(plan), n = plan.balcony ? plan.balcony.r[1] < 4 : false, zo = n ? z2 + 0.8 : z1 - 0.8;
   seg(x1, zo, x2, zo); dim(x2 - x1, (x1 + x2) / 2, zo); seg(x1 - 0.8, z1, x1 - 0.8, z2); dim(z2 - z1, x1 - 0.8, (z1 + z2) / 2);
   const lines = new T.LineSegments(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pts, 3)), dimMat); lines.renderOrder = 10; g.add(lines);
-  return { group: g, furniture, lines, labels, lamps };
+  return { group: g, furniture, lines, labels, lamps: lit };
 }
 
 const flip = ([x, z, w, d], k) => (k ? [HOUSE.w - x - w, z, w, d] : [x, z, w, d]);

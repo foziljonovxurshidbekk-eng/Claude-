@@ -25,6 +25,8 @@ const std = (o) => roomLit(new T.MeshStandardMaterial(o));
 const FAB = { bumpMap: weave, bumpScale: 1.4, roughness: 0.96 };
 export const lampShade = new T.MeshStandardMaterial({ color: '#f3e6cf', roughness: 0.9, emissive: '#ffc983', emissiveIntensity: 0, side: T.DoubleSide });
 const X = { white: std({ color: '#eceae6', roughness: 0.45 }), steel: std({ color: '#b9bec1', metalness: 0.9, roughness: 0.28 }), dark: std({ color: '#26282a', roughness: 0.45 }), oak: std({ color: '#a5825c', roughness: 0.6 }), stone: std({ color: '#55575a', roughness: 0.35 }), rug: std({ map: rugT, roughness: 1 }), rug2: std({ color: '#8d8a83', ...FAB }), wood: M.door, black: std({ color: '#0d0f10', roughness: 0.1 }), top: std({ color: '#d9d6cf', roughness: 0.3 }), splash: std({ color: '#cfcbc2', roughness: 0.35 }), glowstrip: lampShade };
+export const ceilLamp = new T.MeshStandardMaterial({ color: '#f5f3ee', roughness: 0.6, emissive: '#ffdcb0', emissiveIntensity: 0 });
+const glass = new T.MeshStandardMaterial({ color: '#dfeaea', transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false });
 const goods = ['#a8483a', '#c99a45', '#3f7391', '#5f8a53', '#dcd5c6'].map((c) => std({ color: c, roughness: 0.6 }));
 // Rang uyg'unligi: iliq kulrang mato, eman, oq fasad
 const TINT = {
@@ -85,7 +87,8 @@ const make = {
   arm(m) { m('arm', 0, 0, 0, 0, 0.95); }, arm2(m) { m('arm2', 0, 0, 0); },
   tv(m, p, l = 1.4) { m('tvstand', 0, 0, 0, 0, [l / 1.351, 0.85, 0.76]); m('tv', 0, 0.68, -0.12, 0, 1.15); },
   tvwall(m) { m('tv', 0, 0.95, 0, 0, 1.15); },
-  rug(m, p, l = 2.4) { p(X.rug, new T.PlaneGeometry(l, l * 0.68).rotateX(-Math.PI / 2), 0, 0.022, 0); m('coffee', 0, 0.01, 0, 0, [0.72, 0.85, 0.68]); },
+  rug(m, p, l = 2.2, n = 1.7) { p(X.rug, new T.PlaneGeometry(l, n).rotateX(-Math.PI / 2), 0, 0.022, 0); },
+  coffee(m) { m('coffee', 0, 0.01, 0, 0, [0.72, 0.85, 0.68]); },
   bookcase(m) { m('bookcase', 0, 0, 0, 0, [0.95, 0.91, 0.9]); },
   table(m, p, l = 1.4, n = 4) { // n: stullar soni; stol orqasi (-z) devorga
     m('table', 0, 0, 0, 0, [l / 1.5, 1, 1.05]); const at = l / 4 + 0.02, front = [[-at, 0.5, 180], [at, 0.5, 180]], ends = [[l / 2 + 0.2, 0, -90], [-l / 2 - 0.2, 0, 90]];
@@ -135,7 +138,15 @@ const make = {
     p(X.rug2, b(l - 0.04, 0.05, 0.34), 0, 0.495, 0.01); for (const x of [-l / 4, l / 4]) for (const y of [0.053, 0.256]) m('shoes', x, y, 0, 0, 0.8);
     for (let i = 0; i < 6; i++) p(X.dark, b(0.02, 0.05, 0.05), -l / 2 + (l * (i + 0.5)) / 6, 1.75, -0.145); m('clothes', -l / 5, 0.78, -0.02, 0, [0.9, 0.85, 0.6]);
   },
-  tub(m, p, l = 1.5) { m('bath', 0, 0, 0, 0, [l / 1.801, 0.88, 1]); }, toilet(m) { m('toilet', 0, 0, 0, 0, [0.84, 1, 0.76]); },
+  /** Dush: past poddon, oyna to'siq, tropik dush. sides: oynali tomonlari. */
+  shower(m, p, l = 1, n = 0.9, sides = 'F') {
+    const h = 2.02, t = 0.008, zb = -n / 2; p(M.kafel, bx(l, HT, 0.014), 0, HT / 2, zb + 0.012); p(X.white, bx(l, 0.05, n), 0, 0.01, 0); p(X.steel, bx(0.3, 0.004, 0.06), 0, 0.037, zb + 0.12);
+    const pane = (w, x, z, side) => { const q = (a, y, c) => (side ? bx(c, y, a) : bx(a, y, c)); p(glass, q(w, h - 0.06, t), x, 0.035 + h / 2, z); for (const y of [0.045, h + 0.01]) p(X.steel, q(w, 0.022, 0.022), x, y, z); };
+    if (sides.includes('F')) { pane(l - 0.02, 0, n / 2 - 0.015); p(X.steel, bx(0.018, h - 0.05, 0.02), 0, 0.03 + h / 2, n / 2 - 0.015); p(X.steel, bx(0.018, 0.42, 0.03), 0.07, 1.05, n / 2 + 0.012); }
+    for (const [k, e] of [['L', -1], ['R', 1]]) if (sides.includes(k)) { pane(n - 0.02, e * (l / 2 - 0.015), 0, true); p(X.steel, bx(0.022, h, 0.022), e * (l / 2 - 0.015), 0.03 + h / 2, n / 2 - 0.015); }
+    p(X.steel, new T.CylinderGeometry(0.011, 0.011, 1.15, 12), 0, 1.62, zb + 0.05); p(X.steel, bx(0.02, 0.02, 0.32), 0, 2.19, zb + 0.2); p(X.steel, new T.CylinderGeometry(0.115, 0.115, 0.012, 28), 0, 2.17, zb + 0.36); p(X.steel, bx(0.26, 0.045, 0.06), 0, 1.05, zb + 0.05);
+    p(X.steel, new T.CylinderGeometry(0.045, 0.03, 0.03, 20).rotateX(1.1), 0.1, 1.72, zb + 0.1); p(X.steel, bx(0.24, 0.015, 0.1), -l / 2 + 0.2, 1.25, zb + 0.06); for (const [x, c] of [[-0.05, X.white], [0.03, X.dark]]) p(c, new T.CylinderGeometry(0.025, 0.025, 0.16, 14), -l / 2 + 0.2 + x, 1.34, zb + 0.06);
+  }, toilet(m) { m('toilet', 0, 0, 0, 0, [0.84, 1, 0.76]); },
   basin(m, p, l = 0.6) { m('vanity', 0, 0, 0, 0, [l / 0.904, 0.92, 0.66]); p(X.steel, bx(l * 0.9 + 0.03, 0.83, 0.02), 0, 1.6, -0.215); p(mirror, bx(l * 0.9, 0.8, 0.01), 0, 1.6, -0.2); },
   washer(m) { m('washer', 0, 0, 0); }, mat(m) { m('mat', 0, 0.015, 0); }, towel(m) { m('towel', 0, 0.55, 0, 0, 0.9); },
   hanger(m) { m('hanger', 0, 1.72, 0, 0, 1.6); m('clothes', 0, 0.75, 0.16, 0, [1, 0.85, 0.8]); m('shoes', 0.1, 0.02, 0.12); },
@@ -197,7 +208,6 @@ export function furnish(plan, light = false, tall = 0) {
     const p = (mat, geo, px, py, pz) => { at(px, py, pz, 0, 1); put(mat, geo); };
     if (t === 'curtain') { p(CURTAIN, drape(l, tall ? tall - 0.03 : undefined), 0, 0, 0); return; }
     make[t](m, p, l, n, d); if (!SOFT.has(t)) boxes.push([area.min.x, area.min.z, area.max.x - area.min.x, area.max.z - area.min.z]);
-    if (t === 'rug') { const w = Math.abs(a) % 180 === 90 ? [0.5, 0.94] : [0.94, 0.5]; boxes.push([x - w[0] / 2, z - w[1] / 2, ...w]); }
   };
   for (const q of plan.furniture) one(...q);
   // pardalar: har deraza yonida, xona tomonda

@@ -46,6 +46,7 @@ const FLAT_OPENS = [
 
 // Mebel qoidalari: yo'lak 70-90 sm, divan bilan stolcha orasi ~40 sm, karavotning ikki yonidan yo'l, shifoner oldi 90 sm, eshik ochiladigan joy bo'sh.
 // Bo'shliq qolmaydi: oshxona va garderob (closet) devordan devorgacha va shiftgacha quriladi, entry — kirish eshigi yonidagi kiyim-oyoq kiyim joyi. kitchen: [x, z, burilish, uzunligi, bo'laklar chapdan o'ngga]
+// Gilam: divanning oldingi oyoqlari gilam ustida, cheti divandan chiqib turadi, devorgacha yalang'och pol qoladi. Hammom: unitaz o'qidan yonidagi narsagacha 38 sm+, oldi 50 sm+; shower: [eni, chuqurligi, oynali tomonlari F old, L chap, R o'ng]
 // corner: G shaklidagi divan [x, z, burilish, eni, qaysi tomonida uzun o'rindiq]
 const FLATS = [
   { id: 'A1', rooms: 2, total: 64.3, box: [0, 0, 9.8, 8.6],
@@ -53,43 +54,43 @@ const FLATS = [
       room('Oshxona', 12.6, [4.43, 2.6], 'tile', [0.25, 5.88, 4.43, 2.6], [4.68, 5.88, 1.32, 0.9]), room('Hammom', 4, [3.03, 1.58], 'tile', [4.8, 6.9, 3.03, 1.03], [6.12, 7.93, 1.71, 0.55])],
     balcony: { n: 'Balkon', real: 3.6, area: 1.8, r: [3.05, 0.05, 2.95, 1.15] },
     furniture: [
-      ['tv', 3.3, 1.64, 0, 1.4], ['rug', 2.5, 4.05, 0, 2], ['corner', 1.52, 4.95, 180, 2.5, -1, 1.6], ['bookcase', 5.84, 1.92, -90], ['ficus', 0.62, 1.85, 0],
+      ['tv', 3.3, 1.64, 0, 1.4], ['rug', 2.05, 4.2, 0, 2.5, 1.8], ['coffee', 2.0, 4.25, 0], ['corner', 1.52, 4.95, 180, 2.5, -1, 1.6], ['bookcase', 5.84, 1.92, -90], ['ficus', 0.62, 1.85, 0],
       ['panel', 9.48, 2.04, -90, 3.58], ['bed', 8.37, 1.95, -90, 1.6], ['night', 9.15, 0.89, -90], ['night', 9.15, 3.01, -90], ['closet', 8.53, 4.14, 180, 2.06], ['ficus', 6.62, 0.62, 0],
       ['kitchen', 2.54, 8.17, 180, 4.28, 'KBCWSB'], ['kitchen', 4.37, 7.38, -90, 0.96, 'PF'], ['table', 1.75, 6.22, 0, 1.4, 5], ['entry', 9.36, 5.22, -90, 1.3],
-      ['tub', 5.455, 7.575, 180, 1.3], ['toilet', 7.45, 8.14, 180], ['basin', 6.75, 8.24, 180, 0.6], ['washer', 7.52, 7.22, -90]] },
+      ['shower', 5.35, 7.415, 90, 1.03, 1.1, 'F'], ['toilet', 7.5, 7.29, -90], ['basin', 6.81, 8.24, 180, 0.77], ['washer', 7.51, 8.17, 180]] },
   { id: 'A2', rooms: 2, total: 63.6, box: [15, 0, 9.8, 8.6],
     list: [room('Mehmonxona', 20.6, [3.3, 6.3], 'wood', [15.25, 0.25, 3.3, 6.3]), room('Yotoqxona', 14.9, [2.93, 5.1], 'wood', [18.67, 1.45, 2.93, 5.1]), room('Oshxona', 10.9, [2.83, 3.985], 'tile', [21.72, 1.45, 2.83, 3.99]),
       room('Dahliz', 11.5, [5.86, 1.805], 'hall', [16.97, 6.68, 5.86, 1.8], [21.72, 5.56, 1.11, 1.12]), room('Hammom', 3.9, [1.6, 2.45], 'tile', [22.95, 6.03, 1.6, 2.45])],
     balcony: { n: 'Balkon', real: 3.6, area: 1.8, r: [18.8, 0.05, 2.95, 1.15] },
     furniture: [
-      ['tv', 18.36, 4.93, -90], ['rug', 16.84, 4.83, 90, 1.8], ['corner', 16.06, 5.39, 90, 2.3, 1, 1.55], ['bookcase', 18.39, 0.725, -90], ['arm2', 15.68, 1.99, 90], ['ficus', 15.62, 0.62, 0],
+      ['tv', 18.36, 4.93, -90], ['rug', 16.7, 4.85, 90, 2.2, 1.7], ['coffee', 16.73, 4.93, 90], ['corner', 16.06, 5.39, 90, 2.3, 1, 1.55], ['bookcase', 18.39, 0.725, -90], ['arm2', 15.68, 1.99, 90], ['ficus', 15.62, 0.62, 0],
       ['bed', 20.57, 3.4, -90, 1.6], ['night', 21.35, 2.34, -90], ['night', 21.35, 4.46, -90], ['closet', 20.635, 6.245, 180, 1.93], ['tvwall', 18.74, 3.4, 90], ['ficus', 21.24, 1.74, 0],
       ['kitchen', 24.24, 3.52, -90, 3.84, 'BSWCBK'], ['kitchen', 23.4, 5.13, 180, 1.06, 'PF'], ['table', 22.05, 2.95, 90, 1.2, 5], ['entry', 17.65, 8.28, 180, 1.35],
-      ['tub', 23.75, 6.385, 0, 1.6], ['toilet', 24.22, 7.3, -90], ['basin', 24.03, 8.24, 180, 0.6], ['washer', 23.26, 8.17, 180]] },
+      ['shower', 24.05, 6.48, 0, 1, 0.9, 'FL'], ['washer', 23.25, 6.34, 0], ['toilet', 24.22, 7.45, -90], ['basin', 23.75, 8.24, 180, 0.9]] },
   { id: 'A3', rooms: 2, total: 63.4, box: [0, 8.4, 9.8, 8],
     list: [room('Dahliz', 14.2, [7.58, 1.705], 'hall', [1.98, 8.73, 7.58, 1.71], [1.98, 10.44, 1.1, 1.2]), room('Hammom', 3.9, [1.6, 2.45], 'tile', [0.25, 8.73, 1.6, 2.45]), room('Oshxona', 9, [2.83, 3.18], 'tile', [0.25, 11.77, 2.83, 3.18]),
       room('Yotoqxona', 17, [3.08, 5.6], 'wood', [3.2, 10.56, 3.08, 4.39], [3.2, 14.95, 2.95, 1.2]), room('Mehmonxona', 17.5, [3.15, 5.6], 'wood', [6.4, 10.56, 3.16, 5.59])],
     balcony: { n: 'Balkon', real: 3.6, area: 1.8, r: [0.05, 15.2, 2.9, 1.15] },
     furniture: [
-      ['tub', 1.13, 9.085, 0, 1.44], ['toilet', 0.58, 10, 90], ['basin', 0.48, 10.85, 90, 0.6], ['washer', 1.54, 10.87, 180], ['entry', 9.36, 9.78, -90, 1.3],
+      ['shower', 0.75, 9.18, 0, 1, 0.9, 'FR'], ['washer', 1.55, 9.04, 0], ['toilet', 0.58, 10.1, 90], ['basin', 1.05, 10.94, 180, 0.9], ['entry', 9.36, 9.78, -90, 1.3],
       ['kitchen', 0.56, 13.285, 90, 3.03, 'BSWCK'], ['kitchen', 1.46, 12.08, 0, 1.18, 'HF'], ['table2', 2.76, 13.4, -90, 0.95],
       ['bed', 5.25, 13.4, -90, 1.6], ['night', 6.03, 12.34, -90], ['night', 6.03, 14.46, -90], ['closet', 5.305, 10.865, 0, 1.95], ['tvwall', 3.27, 13.4, 90], ['ficus', 5.78, 15.78, 0],
-      ['tv', 6.59, 12.2, 90], ['rug', 8.0, 12.3, 90, 1.8], ['corner', 8.8, 11.72, -90, 2.3, 1, 1.5], ['bookcase', 9.4, 15.675, -90], ['arm2', 6.83, 14.6, 90], ['ficus', 6.78, 15.78, 0]] },
+      ['tv', 6.59, 12.2, 90], ['rug', 8.1, 12.25, 90, 2.2, 1.7], ['coffee', 8.08, 12.2, 90], ['corner', 8.8, 11.72, -90, 2.3, 1, 1.5], ['bookcase', 9.4, 15.675, -90], ['arm2', 6.83, 14.6, 90], ['ficus', 6.78, 15.78, 0]] },
   { id: 'A4', rooms: 1, total: 33.5, box: [9.8, 8.4, 5.2, 8], hull: [9.4, 8.4, 6, 8], // hull: yon devorlari qo'shni bilan umumiy
     list: [room('Dahliz', 4, [3, 1.33], 'hall', [9.8, 8.73, 3, 1.33]), room('Yashash xonasi', 14.4, [3, 4.89], 'wood', [9.8, 10.06, 3, 4.89]), room('Hammom', 3.6, [2.08, 1.71], 'tile', [12.92, 8.73, 2.08, 1.59], [12.92, 10.32, 0.72, 0.46]), room('Oshxona', 8.4, [2.08, 4.05], 'tile', [12.92, 10.9, 2.08, 4.05])],
     balcony: { n: 'Lojiya', real: 6.2, area: 3.1, r: [9.8, 15.2, 5.2, 1.15], loggia: true },
     furniture: [
       ['bed', 10.83, 13.3, 90, 1.6], ['night', 10.05, 12.24, 90], ['night', 10.05, 14.36, 90], ['closet', 10.82, 10.395, 0, 2.03], ['tvwall', 12.73, 13.3, -90], ['entry', 10.41, 8.93, 0, 1.2],
-      ['kitchen', 14.69, 12.925, -90, 4.05, 'FHBCWSB'], ['table2', 13.24, 13.95, 90, 0.9], ['tub', 14.28, 9.085, 0, 1.43], ['toilet', 14.67, 9.95, -90], ['basin', 13.28, 10.54, 180, 0.6]] },
+      ['kitchen', 14.69, 12.925, -90, 4.05, 'FHBCWSB'], ['table2', 13.24, 13.95, 90, 0.9], ['shower', 14.45, 9.13, 0, 1.1, 0.8, 'FL'], ['toilet', 14.67, 9.94, -90], ['basin', 13.28, 10.54, 180, 0.6]] },
   { id: 'A5', rooms: 2, total: 63.4, box: [15, 8.4, 9.8, 8],
     list: [room('Dahliz', 14.2, [7.58, 1.705], 'hall', [15.25, 8.73, 7.58, 1.71], [21.72, 10.44, 1.11, 1.2]), room('Hammom', 3.9, [1.6, 2.45], 'tile', [22.95, 8.73, 1.6, 2.45]), room('Oshxona', 9, [2.83, 3.18], 'tile', [21.72, 11.77, 2.83, 3.18]),
       room('Mehmonxona', 17.5, [3.155, 5.6], 'wood', [15.25, 10.56, 3.16, 5.59]), room('Yotoqxona', 17, [3.075, 5.6], 'wood', [18.53, 10.56, 3.07, 4.39], [18.65, 14.95, 2.95, 1.2])],
     balcony: { n: 'Balkon', real: 3.6, area: 1.8, r: [21.85, 15.2, 2.9, 1.15] },
     furniture: [
-      ['tub', 23.67, 9.085, 0, 1.44], ['toilet', 24.22, 10, -90], ['basin', 24.32, 10.85, -90, 0.6], ['washer', 23.26, 10.87, 180], ['entry', 15.45, 9.78, 90, 1.3],
+      ['shower', 24.05, 9.18, 0, 1, 0.9, 'FL'], ['washer', 23.25, 9.04, 0], ['toilet', 24.22, 10.1, -90], ['basin', 23.75, 10.94, 180, 0.9], ['entry', 15.45, 9.78, 90, 1.3],
       ['kitchen', 24.24, 13.285, -90, 3.03, 'KCWSB'], ['kitchen', 23.355, 12.08, 0, 1.15, 'FH'], ['table2', 22.04, 13.4, 90, 0.95],
       ['bed', 20.57, 13.4, -90, 1.6], ['night', 21.35, 12.34, -90], ['night', 21.35, 14.46, -90], ['closet', 20.615, 10.865, 0, 1.97], ['tvwall', 18.6, 13.4, 90], ['ficus', 19.03, 15.78, 0],
-      ['tv', 18.22, 12.2, -90], ['rug', 16.82, 12.3, 90, 1.8], ['corner', 16.01, 11.72, 90, 2.3, -1, 1.5], ['bookcase', 15.41, 15.675, 90], ['arm2', 17.97, 14.6, -90], ['ficus', 18.02, 15.78, 0]] },
+      ['tv', 18.22, 12.2, -90], ['rug', 16.71, 12.25, 90, 2.2, 1.7], ['coffee', 16.73, 12.2, 90], ['corner', 16.01, 11.72, 90, 2.3, -1, 1.5], ['bookcase', 15.41, 15.675, 90], ['arm2', 17.97, 14.6, -90], ['ficus', 18.02, 15.78, 0]] },
 ];
 
 // ---------- 1-qavat: do'konlar (chizmada z = 0 fasad chizig'i, qavatlar bilan moslash uchun +1.2) ----------
@@ -159,7 +160,7 @@ const flipO = (o, W) => { const horiz = o.r[2] > o.r[3]; return { ...o, r: flipR
 export function mirror(p) {
   const f = (r) => flipR(r, p.w);
   return { ...p, id: p.id.replace('A', 'B'), mirrored: !p.mirrored, x: r3(HOUSE.w - p.x - p.w), list: p.list.map((q) => ({ ...q, parts: q.parts.map(f) })), walls: p.walls.map(f), cols: p.cols.map(f), opens: p.opens.map((o) => flipO(o, p.w)),
-    balcony: p.balcony && { ...p.balcony, r: f(p.balcony.r) }, pick: f(p.pick), furniture: p.furniture.map(([t, x, z, a, ...q]) => [t, r3(p.w - x), z, -a, ...(t === 'corner' ? [q[0], -q[1], ...q.slice(2)] : t === 'kitchen' ? [q[0], [...q[1]].reverse().join('')] : q)]) };
+    balcony: p.balcony && { ...p.balcony, r: f(p.balcony.r) }, pick: f(p.pick), furniture: p.furniture.map(([t, x, z, a, ...q]) => [t, r3(p.w - x), z, -a, ...(t === 'corner' ? [q[0], -q[1], ...q.slice(2)] : t === 'shower' ? [q[0], q[1], q[2].replace(/[LR]/, (k) => (k === 'L' ? 'R' : 'L'))] : t === 'kitchen' ? [q[0], [...q[1]].reverse().join('')] : q)]) };
 }
 
 const flats = FLATS.map((u) => cut(u, 'flat', FLAT_WALLS, FLAT_OPENS)), shops = SHOPS.map((u) => cut(u, 'shop', SHOP_WALLS, SHOP_OPENS));

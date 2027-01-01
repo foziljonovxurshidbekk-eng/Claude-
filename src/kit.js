@@ -39,10 +39,12 @@ export function roomLit(mat) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vRoom; uniform vec3 uLp[${MAXL}]; uniform vec4 uLr[${MAXL}]; uniform int uLn; uniform float uLi;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      if (uLi > .01) { vec3 wn = inverseTransformDirection(normal, viewMatrix); float e = 0.;
+      if (uLi > .01) { vec3 wn = inverseTransformDirection(normal, viewMatrix); float e = 0.; vec4 R; bool hit = false;
         for (int i = 0; i < ${MAXL}; i++) { if (i >= uLn) break; vec4 r = uLr[i]; vec3 d = uLp[i] - vRoom;
-          if (vRoom.x < r.x - .05 || vRoom.z < r.y - .05 || vRoom.x > r.z + .05 || vRoom.z > r.w + .05 || d.y < -.85 || d.y > 2.9) continue;
-          float q = dot(d, d); e += (.16 + .95 * max(dot(wn, d) / sqrt(q + .01), 0.)) / (1. + .2 * q); }
+          if (vRoom.x < r.x - .05 || vRoom.z < r.y - .05 || vRoom.x > r.z + .05 || vRoom.z > r.w + .05 || d.y < -.85 || d.y > 2.9 || (hit && any(greaterThan(abs(r - R), vec4(.01))))) continue;
+          hit = true; R = r;
+          float q = dot(d, d); e += wn.y < -.7 ? .34 / (1. + .09 * dot(d.xz, d.xz)) : (.2 + .95 * max(dot(wn, d) / sqrt(q + .01), 0.)) / (1. + .2 * q); } // shiftga nur to'g'ridan tushmaydi: poldan qaytgani bir tekis yoritadi
+       
         totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .8, .56) * e * uLi * 1.15; }`);
   };
   mat.customProgramCacheKey = () => 'room'; return mat;

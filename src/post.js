@@ -12,10 +12,11 @@ export function buildPost(renderer, scene, camera, env) {
   const bloom = new UnrealBloomPass(new T.Vector2(256, 256), 0.1, 0.55, 1.5); // yonib turgan narsa atrofidagi nur: tunda chiroq va derazalar, kunduzi quyosh yaltirashi
   const rays = new RaysPass(camera, () => ao.beautyRenderTarget.depthTexture, env);
   composer.addPass(ao); composer.addPass(rays); composer.addPass(bloom); composer.addPass(new OutputPass());
+  let night = 0;
   return {
-    on: true, ao, rays, setNight(n) { bloom.strength = 0.1 + 0.28 * n; bloom.threshold = 1.5 - 0.9 * n; },
+    on: true, ao, rays, setNight(n) { night = n; bloom.strength = 0.1 + 0.28 * n; bloom.threshold = 1.5 - 0.9 * n; },
     resize(w, h) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); bloom.setSize((w * renderer.getPixelRatio()) / 2, (h * renderer.getPixelRatio()) / 2); },
     /** plan: xonadon ko'rinishi, burchak soyasi kichikroq radiusda. */
-    render(plan, room = false) { if (!this.on) return renderer.render(scene, camera); ao.configuration.aoRadius = plan ? 0.9 : 3.2; rays.enabled = !this.noRays && (!plan || room) && rays.ready(room); composer.render(); },
+    render(plan, room = false) { if (!this.on) return renderer.render(scene, camera); ao.configuration.aoRadius = plan ? 0.9 : 3.2; bloom.strength = room ? 0.06 : 0.1 + 0.28 * night; bloom.threshold = room ? 1.3 : 1.5 - 0.9 * night; rays.enabled = !this.noRays && (!plan || room) && rays.ready(room); composer.render(); },
   };
 }

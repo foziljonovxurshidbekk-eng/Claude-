@@ -1,7 +1,7 @@
 // Kun vaqti va ob-havo: osmon, quyosh, tuman, yomg'ir, qor
 import * as T from 'three';
 import { M, setRoomNight } from './kit.js';
-import { lampShade } from './furniture.js';
+import { lampShade, ceilLamp } from './furniture.js';
 import { lampMat } from './site.js';
 import { snowU } from './nature.js';
 import { setLamps, setHaze } from './light.js';
@@ -89,7 +89,7 @@ export function buildEnv(scene, renderer) {
     sun.color.copy(cur.sun); sun.intensity = cur.i; scene.environmentIntensity = cur.amb; // to'ldiruvchi chiroq yo'q: faqat quyosh va osmon
     uni.top.value.copy(cur.top); uni.hor.value.copy(cur.hor); uni.sunC.value.copy(cur.sun).multiplyScalar(Math.min(1, cur.i / 3)); setHaze(uni.dir.value, C('#000').copy(cur.sun).multiplyScalar(cur.dark > 0.9 ? 0 : 0.012 * cur.i)); uni.cloud.value = cur.cloud; uni.night.value = cur.dark;
     scene.fog.color.copy(cur.hor); scene.fog.density = cur.fog; renderer.toneMappingExposure = cur.exp; night = cur.night;
-    setRoomNight(Math.max(0.06, night)); lampShade.emissiveIntensity = 2.2 * night; lampMat.emissiveIntensity = 6 * night; setLamps(night);
+    setRoomNight(Math.max(0.06, night)); lampShade.emissiveIntensity = 1.1 * night; ceilLamp.emissiveIntensity = 0.85 * night; lampMat.emissiveIntensity = 6 * night; setLamps(night);
     for (const q of snowy) q.m.color.copy(q.c).lerp(white, q.k * cur.snow).multiplyScalar(q.m === M.paving || q.m === M.asphalt ? 1 - 0.3 * cur.rain : 1);
     snowU.value = cur.snow; townMats[0].vertexColors !== cur.snow <= 0.5 && ((townMats[0].vertexColors = cur.snow <= 0.5), (townMats[0].needsUpdate = true));
     M.asphalt.roughness = 0.95 - 0.6 * cur.rain; M.paving.roughness = 0.85 - 0.5 * cur.rain;
