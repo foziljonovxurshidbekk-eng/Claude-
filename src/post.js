@@ -16,9 +16,11 @@ export function buildPost(renderer, scene, camera, env) {
   composer.addPass(ao); composer.addPass(rays); composer.addPass(lens); composer.addPass(bloom); composer.addPass(new OutputPass());
   let night = 0, lite = false;
   return {
-    on: true, ao, rays, lens, /** Xona ichida va suratda burchak soyalari to'liq aniqlikda. */ fine(v) { v = v && !lite; const n = v ? 24 : lite ? 8 : 16; if (ao.configuration.aoSamples === n) return; Object.assign(ao.configuration, { halfRes: !v, aoSamples: n, denoiseSamples: v ? 8 : lite ? 4 : 6, denoiseRadius: v ? 8 : 10 }); }, /** Video yozishda ulgurmagan kompyuter uchun yengil burchak soyasi. */ lite(v) { lite = v; this.fine(!ao.configuration.halfRes); }, setNight(n) { night = n; bloom.strength = 0.1 + 0.28 * n; bloom.threshold = 1.5 - 0.9 * n; },
+    ao, rays, lens, /** Xona ichida va suratda burchak soyalari to'liq aniqlikda. */ fine(v) { v = v && !lite; const n = v ? 24 : lite ? 8 : 16; if (ao.configuration.aoSamples === n) return; Object.assign(ao.configuration, { halfRes: !v, aoSamples: n, denoiseSamples: v ? 8 : lite ? 4 : 6, denoiseRadius: v ? 8 : 10 }); }, /** Video yozishda ulgurmagan kompyuter uchun yengil burchak soyasi. */ lite(v) { lite = v; this.fine(!ao.configuration.halfRes); }, setNight(n) { night = n; bloom.strength = 0.1 + 0.28 * n; bloom.threshold = 1.5 - 0.9 * n; },
+    /** Sekin kompyuter: 1+ yengil burchak soyasi va nurlar, 3+ qirra silliqlash 2 nuqtadan. */
+    eco(k) { this.lite(k > 0); rays.div = k > 0 ? 3 : 2; const n = k > 2 ? 2 : 4, r = ao.beautyRenderTarget; if (r.samples !== n) { r.samples = n; r.dispose(); lens.fresh = false; } },
     resize(w, h) { lens.fresh = false; composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); bloom.setSize((w * renderer.getPixelRatio()) / 2, (h * renderer.getPixelRatio()) / 2); },
     /** plan: xonadon ko'rinishi, burchak soyasi kichikroq radiusda. */
-    render(plan, room = false) { if (!this.on && !lens.active) return renderer.render(scene, camera); ao.configuration.aoRadius = plan ? 0.9 : 3.2; bloom.strength = room ? 0.06 : 0.1 + 0.28 * night; bloom.threshold = room ? 1.3 : 1.5 - 0.9 * night; lens.enabled = lens.ready(); rays.enabled = !this.noRays && (!plan || room) && rays.ready(room); composer.render(); lens.fresh = true; },
+    render(plan, room = false) { ao.configuration.aoRadius = plan ? 0.9 : 3.2; bloom.strength = room ? 0.06 : 0.1 + 0.28 * night; bloom.threshold = room ? 1.3 : 1.5 - 0.9 * night; lens.enabled = lens.ready(); rays.enabled = !this.noRays && (!plan || room) && rays.ready(room); composer.render(); lens.fresh = true; },
   };
 }

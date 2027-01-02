@@ -7,7 +7,7 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }', DIV = 2;
 export class RaysPass extends Pass {
   constructor(camera, depth, env) {
-    super(); this.camera = camera; this.depth = depth; this.env = env; this.room = false; this.rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false });
+    super(); this.div = DIV; this.camera = camera; this.depth = depth; this.env = env; this.room = false; this.rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false });
     this.u = { depth: { value: null }, shadow: { value: null }, inv: { value: new T.Matrix4() }, sm: { value: null }, eye: { value: new T.Vector3() }, sun: { value: new T.Vector3() }, col: { value: new T.Color() }, k: { value: 0 }, room: { value: 0 }, sp: { value: new T.Vector3() }, asp: { value: 1 }, box: { value: ROOM } };
     this.march = new FullScreenQuad(new T.ShaderMaterial({ uniforms: this.u, vertexShader: VS, depthTest: false, depthWrite: false, fragmentShader: `
       varying vec2 vUv; uniform highp sampler2D depth; uniform highp sampler2DShadow shadow; uniform mat4 inv, sm; uniform vec3 eye, sun, col, sp; uniform float k, room, asp; uniform vec4 box;
@@ -30,7 +30,7 @@ export class RaysPass extends Pass {
         for(int x=0;x<4;x++) for(int y=0;y<4;y++){ vec4 r=texture2D(rays,vUv+(vec2(float(x),float(y))-1.5)*px); float q=exp(-abs(r.a-L)/(.3+L*.05)); s+=r.rgb*q; w+=q; }
         s=w>1e-4?s/w:texture2D(rays,vUv).rgb; gl_FragColor=vec4(c.rgb+s,c.a); }` }));
   }
-  setSize(w, h) { this.rt.setSize(Math.ceil(w / DIV), Math.ceil(h / DIV)); this.mix.material.uniforms.px.value.set(1 / this.rt.width, 1 / this.rt.height); }
+  setSize(w, h) { this.rt.setSize(Math.ceil(w / this.div), Math.ceil(h / this.div)); this.mix.material.uniforms.px.value.set(1 / this.rt.width, 1 / this.rt.height); }
   /** Nur ko'rinadigan sharoitmi; aks holda bosqich umuman ishlamaydi. */
   ready(room) { this.room = room; const r = this.env.rays; return r.k > 0.0001 && (!room || this.env.sunny); }
   render(renderer, write, read) {
